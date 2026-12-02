@@ -11,7 +11,7 @@ Two different apps are built on the same skeleton:
 
 And one tool for growing a kit: **Kit Designer** — write what a new signal means; the skeleton proposes the rhythm farthest from every existing signal, shows the full distance matrix, and refuses when the kit is full.
 
-Live demo: _(GitHub Pages link — added after the repository is public)_ · Works without vibration (iPhone): use tone or light. Light mode flashes the full screen only for rhythms of at most 3 flashes per second (WCAG 2.3.1); faster rhythms light a small bar, and reduced-motion settings always get the bar.
+Live demo: https://taewoo-won.github.io/signal-kit/ (Alert Receiver · Pace Coach · Kit Designer · blind test · property tests in the browser) · Works without vibration (iPhone): use tone or light. Light mode flashes the full screen only for rhythms of at most 3 flashes per second (WCAG 2.3.1); faster rhythms light a small bar, and reduced-motion settings always get the bar.
 
 ## Prior work
 Structured vibration messages are not new: Brewster & Brown named them *Tactons* — tactile icons, the touch equivalent of visual icons and earcons (Tactons: Structured Tactile Messages for Non-Visual Information Display, AUIC 2004, https://www.dcs.gla.ac.uk/~stephen/papers/AUIC2004.pdf). Signal Kit builds on that idea rather than inventing it. What it adds is engineering around a *set* of such signals: a kit is only valid if every pair stays apart by a declared distance, that rule is checked by property-based tests before a signal can join, the same rhythm plays as vibration, tone or light, and a blind confusion test lets you check the limit against real hands.
