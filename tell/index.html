@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Can you tell them apart? — Signal Kit</title><link rel="stylesheet" href="../skeleton/style.css">
+<style>table{border-collapse:collapse;font-size:13px;margin:8px 0;overflow-x:auto;display:block}td,th{padding:4px 6px;text-align:center;border:1px solid var(--bone)}th{color:var(--mute);font-weight:600}
+td.hit{font-weight:700}td.miss{background:#5a1f12;color:#fff}.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.choices button{padding:14px 8px;font:inherit;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink);text-align:left}</style></head><body>
+<header><p class="eyebrow"><a href="../">signal kit</a> · test</p><h1>Can you tell them apart?</h1><p>Close your eyes or look away. Each signal plays without its name; pick what it means. The kit's distance limit is maths — this checks it against your hands.</p></header>
+<main>
+<div class="row"><select id="kitsel" aria-label="kit"><option value="alert">Alert kit</option><option value="pace">Pace kit</option></select><button id="start" class="play">Start (each signal 3 times)</button></div>
+<div class="modes" id="modes"></div>
+<p id="say" class="say" aria-live="polite"></p>
+<div class="row"><button id="again" class="play" disabled>Play again</button></div>
+<div class="choices" id="choices"></div>
+<h2>Your results</h2><div id="res" aria-live="polite"><p class="hint">No answers yet.</p></div>
+<p class="hint">Results stay in this browser only (localStorage). <button id="clear" class="play">Clear my answers</button></p>
+</main>
+<footer>No server. Nothing is sent anywhere.</footer>
+<script type="module">
+import { plan, summary } from '../skeleton/confusion.js';
+import { play, modes } from '../skeleton/player.js';
+import { ALERT_KIT } from '../alert-receiver/kit.js';
+import { PACE_KIT } from '../pace-coach/kit.js';
+const $ = s => document.querySelector(s), opts = modes($('#modes'));
+const KITS = { alert: ALERT_KIT, pace: PACE_KIT };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let order = [], at = 0;
+const kit = () => KITS[$('#kitsel').value], key = () => 'signal-kit-tell-' + $('#kitsel').value;
+const load = () => { try { return JSON.parse(localStorage.getItem(key()) || '[]'); } catch (e) { return []; } };
+function show() {
+  const k = kit(), s = summary(k, load());
+  if (!s.n) { $('#res').innerHTML = '<p class="hint">No answers yet.</p>'; return; }
+  const pct = x => Math.round(x * 100) + '%';
+  let h = `<p>${s.correct} of ${s.n} right (${pct(s.accuracy)}; 95% range ${pct(s.interval[0])}–${pct(s.interval[1])}). Guessing would get about ${pct(s.chance)}.${s.n < 30 ? ' Few answers — treat this as a first look, not proof.' : ''}</p>`;
+  h += '<table><tr><th>played ↓ / picked →</th>' + k.map(p => `<th>${esc(p.id)}</th>`).join('') + '</tr>' + s.matrix.map((row, i) => `<tr><th>${esc(k[i].id)}</th>` + row.map((c, j) => `<td class="${i === j ? 'hit' : c ? 'miss' : ''}">${c}</td>`).join('') + '</tr>').join('') + '</table>';
+  h += s.mixed.length ? '<p>Mixed up most: ' + s.mixed.slice(0, 3).map(m => `${esc(m.a)} ↔ ${esc(m.b)} (${m.times}×, distance ${m.distance.toFixed(2)})`).join(' · ') + '</p>' : '<p>No pair mixed up so far.</p>';
+  $('#res').innerHTML = h;
+}
+function next() {
+  if (at >= order.length) { $('#say').textContent = 'Done. Your results are below.'; $('#choices').innerHTML = ''; $('#again').disabled = true; show(); return; }
+  $('#say').textContent = `Signal ${at + 1} of ${order.length} — what does it mean?`;
+  play(kit()[order[at]], opts());
+}
+$('#start').onclick = () => {
+  const k = kit(); order = plan(k, 3, Date.now() % 1e9); at = 0; $('#again').disabled = false;
+  $('#choices').innerHTML = k.map((p, i) => `<button data-i="${i}">${esc(p.meaning)}</button>`).join('');
+  $('#choices').querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (at >= order.length) return;
+    const a = load(); a.push({ played: order[at], picked: +b.dataset.i }); localStorage.setItem(key(), JSON.stringify(a));
+    at++; next();
+  });
+  next();
+};
+$('#again').onclick = () => { if (at < order.length) play(kit()[order[at]], opts()); };
+$('#kitsel').onchange = () => { order = []; at = 0; $('#choices').innerHTML = ''; $('#say').textContent = ''; show(); };
+$('#clear').onclick = () => { localStorage.removeItem(key()); show(); };
+show();
+</script></body></html>

@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kit Designer — Signal Kit</title><link rel="stylesheet" href="../skeleton/style.css">
+<style>table{border-collapse:collapse;font-size:13px;margin:8px 0;overflow-x:auto;display:block}td,th{padding:4px 6px;text-align:center;border:1px solid var(--bone)}th{color:var(--mute);font-weight:600}
+td.low{background:#5a1f12;color:#fff}input[type=text]{flex:2;padding:12px;border:2px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+pre{background:var(--card);border:1px solid var(--bone);border-radius:10px;padding:12px;overflow-x:auto;font-size:13px}</style></head><body>
+<header><p class="eyebrow"><a href="../">signal kit</a> · designer</p><h1>Kit Designer</h1><p>Say what the new signal means. The skeleton proposes a rhythm that stays far from every signal already in the kit — or tells you why it can't.</p></header>
+<main>
+<div class="row"><select id="kitsel" aria-label="kit"><option value="alert">Alert kit</option><option value="pace">Pace kit</option></select></div>
+<div class="row"><input type="text" id="meaning" placeholder="e.g. Boil water before drinking" aria-label="meaning"><button id="go" class="play">Propose</button></div>
+<p id="out" class="say" aria-live="polite"></p>
+<div class="modes" id="modes"></div>
+<ul id="kit"></ul>
+<h2>Distance between every pair</h2><p class="hint">0 = feels the same, 1 = nothing alike. Red cells are below the kit limit and would be refused.</p>
+<div id="matrix"></div>
+<h2>Export</h2><div class="row"><button id="share" class="play">Copy share link</button></div>
+<div class="row"><input type="text" id="shareurl" readonly aria-label="share link (copy manually)" style="display:none"></div>
+<pre id="code"></pre>
+</main>
+<footer>Same rules as the apps: checkKit must pass before a signal can join.</footer>
+<script type="module">
+import { total, rhythm, checkKit, distance, LIMITS } from '../skeleton/signal.js';
+import { propose } from '../skeleton/propose.js';
+import { play, wave, modes } from '../skeleton/player.js';
+import { ALERT_KIT } from '../alert-receiver/kit.js';
+import { PACE_KIT } from '../pace-coach/kit.js';
+import { shareURL, kitFromHash } from '../skeleton/share.js';
+const $ = s => document.querySelector(s), opts = modes($('#modes'));
+const kits = { alert: ALERT_KIT.slice(), pace: PACE_KIT.slice() };
+let seed = 1;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function draw() {
+  const kit = kits[$('#kitsel').value], T = Math.max(...kit.map(total));
+  $('#kit').innerHTML = kit.map((p, i) => `<li class="sig"><b>${esc(p.id)}</b><button class="play" data-i="${i}" aria-label="play ${esc(p.id)}">Play</button><small>${esc(p.meaning)} · ${rhythm(p)} · ${total(p)} ms</small>${wave(p, T)}</li>`).join('');
+  $('#kit').querySelectorAll('button').forEach(b => b.onclick = () => play(kit[+b.dataset.i], opts()));
+  $('#matrix').innerHTML = '<table><tr><th></th>' + kit.map(p => `<th>${esc(p.id)}</th>`).join('') + '</tr>' + kit.map(a => `<tr><th>${esc(a.id)}</th>` + kit.map(b => a === b ? '<td>—</td>' : (d => `<td class="${d < LIMITS.minDistance ? 'low' : ''}">${d.toFixed(2)}</td>`)(distance(a, b))).join('') + '</tr>').join('') + '</table>';
+  $('#code').textContent = 'export const KIT = ' + JSON.stringify(kit, null, 1).replace(/\n\s*(\d+),?/g, (m, n) => ' ' + n + ',').replace(/,\s*]/g, ']') + ';';
+  // Disable "Copy share link" when the kit is empty (AC-1.3).
+  $('#share').disabled = kit.length === 0;
+  $('#shareurl').style.display = 'none';
+}
+$('#go').onclick = () => {
+  const meaning = $('#meaning').value.trim(); if (meaning.length < 3) { $('#out').textContent = 'Write what the signal means first.'; return; }
+  let id = meaning.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 3).join('-').slice(0, 30).replace(/^([^a-z])/, 's-$1') || 'signal';
+  for (let k = 2; kits[$('#kitsel').value].some(p => p.id === id); k++) id = id.replace(/-\d+$/, '') + '-' + k;
+  const kit = kits[$('#kitsel').value], r = propose(kit, { id, meaning, seed: seed++ });
+  if (!r) { $('#out').textContent = 'No rhythm clears the kit limit — the kit is full. Remove a signal or split the kit.'; return; }
+  kit.push(r.pattern); $('#out').textContent = `Added "${id}" (${rhythm(r.pattern)}) — nearest is ${r.nearest ? r.nearest.id + ' at ' + r.minDistance.toFixed(2) : 'nothing'}; checkKit: ${checkKit(kit).length ? 'FAIL' : 'pass'}`;
+  draw(); play(r.pattern, opts());
+};
+// Copy share link (AC-1.4, AC-1.5).
+$('#share').onclick = async () => {
+  const kit = kits[$('#kitsel').value];
+  if (kit.length === 0) return;
+  const url = shareURL(kit);
+  try {
+    await navigator.clipboard.writeText(url);
+    $('#out').textContent = 'Link copied';
+    $('#shareurl').style.display = 'none';
+  } catch (e) {
+    // Clipboard denied — show the URL in a selectable field.
+    $('#shareurl').value = url;
+    $('#shareurl').style.display = '';
+    $('#shareurl').select();
+    $('#out').textContent = 'Copy the link below (clipboard access was denied)';
+  }
+};
+$('#kitsel').onchange = draw; draw();
+// Import from hash on load (AC-2.1–2.5).
+{
+  const result = kitFromHash(location.hash);
+  if (result.reason !== 'empty') {
+    if (result.ok) {
+      kits[$('#kitsel').value] = result.kit;
+      draw();
+      $('#out').textContent = `Loaded ${result.kit.length} signal${result.kit.length !== 1 ? 's' : ''} from share link`;
+    } else if (result.reason === 'unreadable') {
+      $('#out').textContent = result.problems ? result.problems[0] : 'Share link could not be read — it may be corrupted';
+    } else {
+      // invalid — list every problem verbatim (AC-4.2).
+      $('#out').textContent = 'Shared kit was refused: ' + (result.problems || []).join('; ');
+    }
+  }
+}
+</script></body></html>

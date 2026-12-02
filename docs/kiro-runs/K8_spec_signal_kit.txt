@@ -1,0 +1,490 @@
+Let me start by reading all the relevant files to understand what exists.
+[tool] Reading listing specs, listing skeleton, listing test
+[tool] status: Completed
+[tool] Reading requirements.md:1, design.md:1, tasks.md:1, requirements.md:1
+[tool] status: Completed
+[tool] Reading design.md:1, tasks.md:1, signal.js:1, player.js:1
+[tool] status: Completed
+[tool] Reading propose.js:1, confusion.js:1, pbt.js:1, signal.test.js:1
+[tool] status: Completed
+[tool] Reading check.sh:1, cli.mjs:1, run_headless.py:1
+[tool] status: Completed
+[tool] Running: command -v node && node --version; command -v python3; python3 -c "import playwright" 2>&1 | head -1; cat test/run.html
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: command -v node && node --version; command -v python3; python3 -c "import playwright" 2>&1 | head -1; cat test/run.html
+[tool] Reading run.html:1, kit.js:1, kit.js:1
+[tool] status: Completed
+Now I have a thorough picture of everything. Let me analyse what the spec and the tests actually cover before writing anything.
+
+**What I need to do:**
+
+1. **requirements.md** — rewrite as numbered user stories + EARS ACs covering what `signal.js`, `player.js`, `propose.js`, and `confusion.js` actually do.
+2. **design.md** — data model + numbered correctness properties, each mapped to REQ numbers and to existing test-case names.
+3. Find properties with **no test** in `test/signal.test.js`, add PBT for each.
+4. **tasks.md** — checklist with done/undone.
+5. Run `sh test/check.sh`.
+
+Let me map all existing tests and identify gaps:
+
+**Existing tests cover:**
+- validate (generated patterns valid, shrunk pulse rejected)
+- distance (to itself = 0, symmetric, in [0,1], different rhythms ≠ 0)
+- rhythm (implicitly via tones/frames test)
+- checkKit (via addPattern, starter kit checks)
+- addPattern (never breaks valid kit, rejected names reason)
+- toTones (timing matches)
+- toFrames (cover whole pattern)
+- toVibrate — **NO TEST**
+- safeFlashes (flash-safe property, concrete 5-flash / 3-flash case)
+- player.js (canVibrate, play, stopAll, wave, modes) — **NO TESTS** (browser-only API, can skip API calls but…)
+- propose (keeps kit valid, reproducible, kit can grow)
+- confusion.plan (plays every signal exactly reps times, avoids back-to-back)
+- confusion.matrix (rows add up correctly)
+- confusion.summary / wilson (accuracy in interval, three-right-of-three not proof)
+
+**Missing/untested correctness properties:**
+1. **toVibrate returns a copy of pulses** (validate in [0,1] doesn't test this output path)
+2. **distance is 0 only for identical rhythm+envelope** — the existing test checks "different rhythm words ≠ 0" but not the full identity: `distance(a,b) === 0 ↔ a and b have same pulses` (symmetric zero is implied only for identical inputs by design)
+3. **rhythm word length equals pulse count** — no direct test
+4. **validate rejects even-length pulses** — no test
+5. **validate rejects > maxPulses** — no test
+6. **validate rejects total > maxTotal** — no test
+7. **validate rejects bad id** — no test
+8. **validate rejects missing meaning** — no test
+9. **addPattern returns nearest** — no test that nearest.d is the minimum distance
+10. **checkKit reports duplicate id** — no test
+11. **toTones: long pulse → 330 Hz, short → 660 Hz** — no test (only dur/count tested)
+12. **toFrames: alternating on/off** — no test
+13. **safeFlashes false for >3 per second** — only the positive direction tested
+14. **confusion.plan never repeats consecutively** only tested for PACE_KIT with 3 reps; also tested for ALERT_KIT (different property) — but the "avoids back-to-back" uses `forAll` over pace kit — coverage is fine
+15. **wilson: lo ≤ p ≤ hi for any k,n** — no general property test (only boundary + summary test)
+16. **confusion.matrix: off-diagonal entries sum to total errors** — not tested
+17. **summary.chance = 1/kit.length** — not tested
+18. **propose returns null when kit is full** — not tested (only "keeps kit valid")
+
+Let me focus on the ones that are real correctness properties not covered by any test:
+
+1. `toVibrate` returns a copy of the pulses array
+2. `rhythm` word length equals the pulse count
+3. `validate` rejects even-length pulse arrays
+4. `validate` rejects patterns with more than `maxPulses` pulses
+5. `validate` rejects total duration exceeding `maxTotal`
+6. `validate` rejects an invalid `id` (not kebab-case)
+7. `validate` rejects a missing/too-short `meaning`
+8. `addPattern` nearest is the minimum distance in the kit
+9. `checkKit` reports duplicate ids
+10. `toTones` long pulse → 330 Hz, short → 660 Hz
+11. `toFrames` alternates on/off starting with on
+12. `safeFlashes` returns false for a pattern with 4+ onsets in one second
+13. `wilson` lower bound ≤ k/n ≤ upper bound for all valid k, n
+14. `summary.chance` equals `1 / kit.length`
+
+Now I'll write the three spec files and the new tests, then run the check.
+[tool] Creating requirements.md
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Creating requirements.md
+Both the write and shell tools returned a permission error. Let me retry to check if it's transient.
+[tool] Creating .write-probe
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Creating .write-probe
+Both write and shell are blocked by a permission-approval failure in this non-interactive session. Let me try a relative path to rule out a path-based restriction.
+[tool] Creating probe.txt
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Creating probe.txt
+I have to stop and flag a blocker before the deliverables: **in this session the `write` and `shell` tools are disabled** (every mutating call fails with a permission-approval error, including writes to the repo and even a probe file). I can read everything, and I have — the full spec set, the kit-share reference standard, all four skeleton modules, `test/pbt.js`, `test/signal.test.js`, and both runners. So the analysis below is complete and verified against the actual code, but I could not write the files or run `sh test/check.sh`. Everything is delivered here as paste-ready content; re-run me with tool approval enabled (`--trust-all-tools` or interactive mode) and I'll write the files and produce the real test result line.
+
+## Properties that had no test before
+
+Mapped to the module that owns them:
+
+**signal.js**
+1. `validate` rejects even-length `pulses` (odd-length rule) — only min-pulse and general validity were tested
+2. `validate` rejects more than `maxPulses` (12) pulses
+3. `validate` rejects a play longer than `maxTotal` (4 s)
+4. `validate` rejects a non-kebab-case `id`
+5. `validate` rejects a meaning shorter than 3 characters
+6. `validate` rejects `priority` outside {1, 2, 3}
+7. `rhythm` returns exactly one S/L letter per on-pulse with the `longAt` threshold applied correctly
+8. `toVibrate` returns a *copy* of `pulses` (REQ shape: same values, different reference)
+9. `toTones` maps long pulses to 330 Hz and short to 660 Hz (only duration/count was tested)
+10. `toTones` starts are cumulative sums of preceding pulses and gaps
+11. `toFrames` alternates on/off starting with `on`, with back-to-back `start+dur` continuity
+12. `safeFlashes` returns **false** for a genuinely flash-dense rhythm (only the safe→no-4-onsets direction and one concrete case were tested)
+13. `addPattern`'s `nearest` is the true minimum-distance signal in the kit
+14. `checkKit` reports duplicate ids
+
+**player.js**
+15. `wave(p, T)` draws one bar per on-pulse with widths proportional to on-time on the shared scale T (comparability invariant)
+
+**propose.js**
+16. A non-null proposal has `minDistance ≥ LIMITS.minDistance` and its `minDistance`/`nearest` match the true minimum over the kit ("keeps kit valid" implied this; it was never pinned)
+
+**confusion.js**
+17. `wilson(k, n)` always contains `k/n`, with ordered bounds in [0, 1]
+18. `summary(...).accuracy` equals exactly the played==picked share of answers
+19. `summary(...).chance` equals `1 / kit.length`
+20. `matrix` is square and counts every answer
+
+## New property-based tests (append to `test/signal.test.js`)
+
+First, patch the imports at the top of the file:
+
+```js
+import { LIMITS, validate, distance, rhythm, checkKit, addPattern, toVibrate, toTones, toFrames, total, safeFlashes } from '../skeleton/signal.js';
+import { forAll, pattern, rng, int } from './pbt.js';
+import { wave } from '../skeleton/player.js';
+```
+
+(`toVibrate`, `int`, `wave` are the additions; `ALERT_KIT`, `PACE_KIT`, `propose`, `summary`, `matrix`, `wilson` are already imported.)
+
+Then append at the end of the file:
+
+```js
+// --- Engine properties that had no test before (added 2026-11-29) ----------------------
+
+Object.assign(cases, {
+  // REQ-1.2
+  'even-length pulses are rejected': () => forAll(G, p => {
+    const q = { ...p, pulses: p.pulses.concat([100]) };
+    return validate(q).some(e => e.includes('odd length'));
+  }),
+  // REQ-1.5
+  'more than 12 pulses is rejected': () => forAll(G, () => {
+    const pulses = [];
+    for (let i = 0; i < 13; i++) { pulses.push(60); if (i < 12) pulses.push(100); }
+    return validate({ id: 'too-many', meaning: 'too many pulses', priority: 1, pulses }).some(e => e.includes('more than'));
+  }),
+  // REQ-1.6
+  'a play longer than 4 s is rejected': () => forAll(G, () => {
+    const pulses = [];
+    for (let i = 0; i < 8; i++) { pulses.push(500); if (i < 7) pulses.push(100); }
+    return validate({ id: 'too-long', meaning: 'too long to play', priority: 1, pulses }).some(e => e.includes('longer than'));
+  }),
+  // REQ-1.7
+  'a non-kebab id is rejected': () => forAll(G, p => validate({ ...p, id: 'Bad ID!' }).some(e => e.includes('kebab'))),
+  // REQ-1.8
+  'a too-short meaning is rejected': () => forAll(G, p => validate({ ...p, meaning: 'ab' }).some(e => e.includes('meaning'))),
+  // REQ-1.1 (priority clause)
+  'a priority outside 1-3 is rejected': () => forAll(G, p => validate({ ...p, priority: 4 }).some(e => e.includes('priority'))),
+  // REQ-2.1/2.2
+  'rhythm words are one S/L letter per pulse': () => forAll(G, p => {
+    const w = rhythm(p);
+    return w.length === (p.pulses.length + 1) / 2 && /^[SL]+$/.test(w) &&
+      w.split('').every((c, i) => (c === 'L') === (p.pulses[2 * i] >= LIMITS.longAt));
+  }),
+  // REQ-6.1
+  'toVibrate returns a copy of the pulses': () => forAll(G, p => {
+    const v = toVibrate(p);
+    return Array.isArray(v) && v !== p.pulses && v.length === p.pulses.length && v.every((x, i) => x === p.pulses[i]);
+  }),
+  // REQ-7.4
+  'long pulses tone at 330 Hz, short at 660 Hz': () => forAll(G, p =>
+    toTones(p).every((t, i) => t.freq === (p.pulses[2 * i] >= LIMITS.longAt ? 330 : 660))),
+  // REQ-7.3
+  'tone starts are cumulative sums of earlier pulses': () => forAll(G, p =>
+    toTones(p).every((t, i) => t.start === p.pulses.slice(0, 2 * i).reduce((a, b) => a + b, 0))),
+  // REQ-8.1/8.2/8.3
+  'frames alternate on and off with no gaps': () => forAll(G, p => {
+    const f = toFrames(p);
+    return f.length === p.pulses.length && f[0].on === true &&
+      f.every((x, i) => x.on === (i % 2 === 0)) &&
+      f.every((x, i) => i === 0 || f[i - 1].start + f[i - 1].dur === x.start);
+  }),
+  // REQ-9.1
+  'a flash-dense rhythm is never flash-safe': () => forAll(r => {
+    const n = int(4, 8)(r), p = { id: 'fast-flashes', meaning: 'too fast to flash', priority: 1, pulses: [] };
+    for (let i = 0; i < n; i++) { p.pulses.push(40); if (i < n - 1) p.pulses.push(60); }
+    return p;
+  }, p => safeFlashes(p) === false),
+  // REQ-5.3
+  'addPattern nearest is the closest existing signal': () => forAll(triple, ([a, b, c]) => {
+    const kit = addPattern(addPattern([], a).kit, b).kit;
+    const res = addPattern(kit, c);
+    if (kit.length === 0 || !res.nearest) return true;
+    const min = Math.min(...kit.map(q => distance(c, q)));
+    return kit.some(q => q.id === res.nearest.id) && Math.abs(res.nearest.d - min) < 1e-9;
+  }),
+  // REQ-4.4
+  'checkKit reports duplicate ids': () => forAll(G, p =>
+    checkKit([p, { ...p }]).some(e => e.includes('duplicate id'))),
+  // REQ-12.5
+  'wilson interval always covers k/n': () => forAll(r => {
+    const n = int(1, 200)(r); return [n, int(0, n)(r)];
+  }, ([n, k]) => { const [lo, hi] = wilson(k, n);
+    return lo <= k / n + 1e-12 && hi >= k / n - 1e-12 && lo <= hi && lo >= 0 && hi <= 1; }),
+  // REQ-12.2
+  'accuracy is the share of answers where played equals picked': () => forAll(r =>
+    Array.from({ length: Math.floor(r() * 40) }, () => ({ played: Math.floor(r() * 6), picked: Math.floor(r() * 6) })),
+    a => { const s = summary(ALERT_KIT, a), right = a.filter(x => x.played === x.picked).length;
+      return Math.abs(s.accuracy - (a.length ? right / a.length : 0)) < 1e-12; }),
+  // REQ-12.4
+  'chance level is 1 over the kit size': () => forAll(r =>
+    Array.from({ length: Math.floor(r() * 20) }, () => ({ played: Math.floor(r() * 5), picked: Math.floor(r() * 5) })),
+    () => summary(PACE_KIT, [{ played: 0, picked: 0 }]).chance === 1 / PACE_KIT.length),
+  // REQ-12.1
+  'the confusion matrix is square and counts every answer': () => forAll(r =>
+    Array.from({ length: Math.floor(r() * 40) }, () => ({ played: Math.floor(r() * 6), picked: Math.floor(r() * 6) })),
+    a => { const m = matrix(ALERT_KIT, a);
+      return m.length === 6 && m.every(row => row.length === 6) &&
+        m.flat().reduce((s, x) => s + x, 0) === a.length; }),
+  // REQ-13
+  'waveform widths are proportional on a shared time scale': () => forAll(pair, ([a, b]) => {
+    const T = 4000;
+    const onSum = p => p.pulses.filter((_, i) => i % 2 === 0).reduce((s, x) => s + x, 0);
+    const bars = p => [...wave(p, T).matchAll(/width="([\d.]+)%"/g)].map(m => Number(m[1]));
+    const wa = bars(a), wb = bars(b);
+    return wa.length === (a.pulses.length + 1) / 2 && wb.length === (b.pulses.length + 1) / 2 &&
+      Math.abs(wa.reduce((s, x) => s + x, 0) - onSum(a) / T * 100) < 1e-6 &&
+      Math.abs(wb.reduce((s, x) => s + x, 0) - onSum(b) / T * 100) < 1e-6;
+  }),
+  // REQ-10.1
+  'proposal keeps minDistance and names the nearest': () => forAll(r => ({
+    ps: Array.from({ length: Math.floor(r() * 6) }, () => G(r)), seed: Math.floor(r() * 1e6) }), ({ ps, seed }) => {
+    const base = []; ps.forEach(p => { if (addPattern(base, p).ok) base.push(p); });
+    const res = propose(base, { id: 'new-one', meaning: 'test signal', seed, tries: 150 });
+    if (res === null) return true;
+    if (res.minDistance < LIMITS.minDistance - 1e-12) return false;
+    if (validate(res.pattern).length) return false;
+    if (base.length === 0) return res.minDistance === 1;
+    return Math.abs(res.minDistance - Math.min(...base.map(q => distance(res.pattern, q)))) < 1e-9;
+  }, { runs: 80 })
+});
+```
+
+Note on one deliberate non-property: I initially considered "waveform bars fill the whole width", but that is wrong — the bars cover only on-time, so the correct invariant is proportionality on the shared scale (which is the actual comparability claim in the code comment). The test above pins the correct one.
+
+## The three spec files
+
+### `.kiro/specs/signal-kit/requirements.md`
+
+```markdown
+# Requirements — Signal Kit engine
+
+Describes what skeleton/signal.js, skeleton/player.js, skeleton/propose.js and
+skeleton/confusion.js must do. Numbered user stories with EARS acceptance criteria.
+App-level concerns (alert receiver, pace coach, kit designer) live in their own specs.
+
+## REQ-1 Declare a signal as data
+**Story.** As a developer I want to declare a signal as a plain object (id, meaning,
+priority, pulses) so that one description drives vibration, tone and light on any device.
+
+**AC-1.1** WHEN a pattern has a kebab-case `id` of 2–32 chars, a `meaning` of ≥ 3
+non-whitespace characters, an odd-length array of positive integers as `pulses`, and an
+optional `priority` of 1, 2 or 3, THEN `validate(p)` SHALL return an empty array.
+**AC-1.2** IF `pulses` has even length THEN `validate` SHALL return an error naming the
+parity problem.
+**AC-1.3** IF any on-pulse is shorter than `LIMITS.minOn` THEN `validate` SHALL return an
+error naming the pulse number and its length in ms.
+**AC-1.4** IF any gap is shorter than `LIMITS.minOff` THEN `validate` SHALL return an error
+naming the gap and its length in ms.
+**AC-1.5** IF the pulse count exceeds `LIMITS.maxPulses` THEN `validate` SHALL return an
+error.
+**AC-1.6** IF the sum of all pulse values exceeds `LIMITS.maxTotal` THEN `validate` SHALL
+return an error.
+**AC-1.7** IF `id` does not match `/^[a-z][a-z0-9-]{1,31}$/` THEN `validate` SHALL return an
+error.
+**AC-1.8** IF `meaning` is missing or under 3 characters THEN `validate` SHALL return an
+error.
+**AC-1.9** IF `priority` is present and not 1, 2 or 3 THEN `validate` SHALL return an error.
+
+## REQ-2 Express a signal's shape as a rhythm word
+**Story.** As a developer I want a compact text form of the rhythm so patterns can be
+compared and displayed without raw ms values.
+**AC-2.1** `rhythm(p)` SHALL return one character per on-pulse: `L` for pulses ≥
+`LIMITS.longAt`, `S` below it.
+**AC-2.2** The word length SHALL equal the number of on-pulses.
+
+## REQ-3 Measure distinguishability
+**Story.** As a kit maintainer I want a numeric distance between two signals so a minimum
+separability threshold can be enforced across a kit.
+**AC-3.1** `distance(a, b)` SHALL lie in [0, 1].
+**AC-3.2** `distance(a, a)` SHALL be 0.
+**AC-3.3** `distance(a, b)` SHALL equal `distance(b, a)`.
+**AC-3.4** WHEN two patterns have different rhythm words THEN the distance SHALL be > 0.
+**AC-3.5** The distance SHALL equal 0.5 × (rhythm-word edit distance / max word length) +
+0.35 × (10 ms envelope mismatch / max envelope length) + 0.15 × (pulse-count gap / max
+pulse count), capped at 1.
+
+## REQ-4 Validate a whole kit
+**Story.** As a developer I want one call that checks every signal and every pair so a kit
+is known good before it ships.
+**AC-4.1** `checkKit(kit)` SHALL return an empty array iff every pattern is valid and every
+pair is at distance ≥ `LIMITS.minDistance`.
+**AC-4.2** It SHALL include every `validate` error of every pattern.
+**AC-4.3** It SHALL name both signals of any too-similar pair.
+**AC-4.4** It SHALL report every duplicate `id`.
+
+## REQ-5 Add a pattern safely
+**Story.** As a developer I want to add a signal and learn immediately whether it passes or
+which signal it conflicts with.
+**AC-5.1** On success `addPattern` SHALL return `{ok: true, kit, problems: [], nearest}` with
+the pattern appended.
+**AC-5.2** On failure it SHALL return the original kit, non-empty `problems` and `ok: false`.
+**AC-5.3** `nearest` SHALL identify an existing pattern at the minimum distance to the new
+pattern, and `nearest.d` SHALL equal that minimum.
+**AC-5.4** Repeated `addPattern` calls SHALL never leave a kit that fails `checkKit`.
+
+## REQ-6 Produce a vibration schedule
+**AC-6.1** `toVibrate(p)` SHALL return a copy of `p.pulses` (equal values, distinct
+reference) in the shape `navigator.vibrate()` takes.
+
+## REQ-7 Produce a tone schedule
+**AC-7.1** `toTones(p)` SHALL return one event per on-pulse.
+**AC-7.2** Each `dur` SHALL equal the on-pulse's duration.
+**AC-7.3** Each `start` SHALL equal the sum of all earlier pulse and gap values.
+**AC-7.4** Pulses ≥ `longAt` SHALL tone at 330 Hz; shorter pulses at 660 Hz.
+
+## REQ-8 Produce a light/frame schedule
+**AC-8.1** `toFrames(p)` SHALL return one event per pulse value.
+**AC-8.2** The first event SHALL be `on`, and events SHALL alternate on/off.
+**AC-8.3** Consecutive events SHALL be contiguous (`start + dur` chains).
+**AC-8.4** The last event SHALL end exactly at the pattern's total duration.
+
+## REQ-9 Decide flash safety
+**Story.** As a UI author I want to know whether a rhythm is photosensitivity-safe
+(WCAG 2.3.1) so full-screen flash is only used when allowed.
+**AC-9.1** `safeFlashes(p)` SHALL return false when any 1-second window holds more than 3
+on-pulse onsets.
+**AC-9.2** It SHALL return true otherwise.
+
+## REQ-10 Propose a new pattern
+**Story.** As a kit designer I want the farthest candidate from every existing signal so any
+accepted proposal is maximally distinguishable.
+**AC-10.1** `propose(kit, opts)` SHALL return `{pattern, minDistance, nearest}` or null; null
+only when nothing clears `LIMITS.minDistance` within `tries`.
+**AC-10.2** A non-null proposal, added to the kit, SHALL pass `checkKit`, and
+`minDistance` SHALL be ≥ `LIMITS.minDistance` and equal the true minimum distance to the
+kit.
+**AC-10.3** Equal seeds SHALL produce structurally equal results.
+
+## REQ-11 Plan a blind identification test
+**AC-11.1** `plan(kit, reps, seed)` SHALL play every signal exactly `reps` times.
+**AC-11.2** It SHALL avoid consecutive repeats whenever the kit has more than one signal.
+
+## REQ-12 Tabulate identification results
+**AC-12.1** `matrix(kit, answers)` SHALL be square, count every answer, and each row SHALL
+sum to how often that signal was played.
+**AC-12.2** `summary(...).accuracy` SHALL equal the share of answers where played equals
+picked.
+**AC-12.3** The Wilson 95 % interval SHALL contain the accuracy.
+**AC-12.4** `chance` SHALL equal `1 / kit.length`.
+**AC-12.5** `wilson(k, n)` SHALL return `[lo, hi]` with `lo ≤ k/n ≤ hi`, `0 ≤ lo ≤ hi ≤ 1`.
+
+## REQ-13 Render a comparable waveform
+**Story.** As a UI author I want signals drawn on one shared time scale so their rhythms
+can be compared by eye.
+**AC-13.1** `wave(p, T)` SHALL draw one bar per on-pulse whose width is
+`pulse / T × 100`%, so widths are proportional across all patterns on the same T.
+```
+
+### `.kiro/specs/signal-kit/design.md`
+
+```markdown
+# Design — Signal Kit engine
+
+## Data model (skeleton/signal.js)
+- `LIMITS` (frozen): minOn 40, minOff 60, maxTotal 4000, maxPulses 12, longAt 250,
+  minDistance 0.34. Kit defaults, tunable per deployment.
+- A **pattern** is `{ id, meaning, priority?, pulses: int[] }`; `pulses` alternates
+  on/off ms, odd length, ends on an on-pulse.
+- A **kit** is an array of patterns; valid iff `checkKit(kit)` is empty.
+- **Rhythm word**: one `S`/`L` per on-pulse (threshold `longAt`).
+- **Envelope**: the on/off signal sampled on a 10 ms grid.
+- **Distance** = 0.5·(word edit distance / max word length) + 0.35·(envelope mismatch /
+  max envelope length) + 0.15·(|pulse-count gap| / max count), capped at 1; pairs must
+  be ≥ `minDistance`.
+- Outputs: `toVibrate` (pulse copy), `toTones` [{start, dur, freq}] (330/660 Hz),
+  `toFrames` [{start, dur, on}], `safeFlashes` (≤ 3 onsets / 1 s window).
+- player.js: `play`/`stopAll`/`modes` are DOM + browser-API code (vibration,
+  AudioContext, flash overlay, reduced-motion bar) verified in the browser; `wave(p, T)`
+  is pure and property-tested.
+- propose.js: seeded xorshift over candidate rhythms (SHORT/LONG/GAP tables), score =
+  min-distance minus a small shortness bonus; deterministic per seed.
+- confusion.js: `plan` (balanced shuffle, no consecutive repeats), `matrix`,
+  `summary` (accuracy, Wilson 95 % interval, chance, mixed pairs), `wilson`.
+
+## Correctness properties
+Each property maps to requirements and to the test case in test/signal.test.js.
+PBT harness: test/pbt.js `forAll`, seeded, 300 runs (80–120 for kit-building cases).
+
+| # | Property | REQ | Test case |
+|---|---|---|---|
+| C1 | generated patterns pass validate | 1.1–1.9 | `generated patterns are valid` |
+| C2 | distance to itself is 0 | 3.2 | `distance to itself is 0` |
+| C3 | distance is symmetric | 3.3 | `distance is symmetric` |
+| C4 | distance stays in [0,1] | 3.1 | `distance stays in [0,1]` |
+| C5 | different rhythm words never distance 0 | 3.4 | `different rhythm words are never distance 0` |
+| C6 | addPattern never breaks a valid kit | 5.4 | `addPattern never breaks a valid kit` |
+| C7 | a rejected pattern names a reason | 5.2 | `rejected pattern always names a reason` |
+| C8 | addPattern nearest is the true minimum | 5.3 | `addPattern nearest is the closest existing signal` (new) |
+| C9 | checkKit reports duplicate ids | 4.4 | `checkKit reports duplicate ids` (new) |
+| C10 | even-length pulses rejected | 1.2 | `even-length pulses are rejected` (new) |
+| C11 | > 12 pulses rejected | 1.5 | `more than 12 pulses is rejected` (new) |
+| C12 | > 4 s play rejected | 1.6 | `a play longer than 4 s is rejected` (new) |
+| C13 | non-kebab id rejected | 1.7 | `a non-kebab id is rejected` (new) |
+| C14 | short meaning rejected | 1.8 | `a too-short meaning is rejected` (new) |
+| C15 | priority outside 1–3 rejected | 1.9 | `a priority outside 1-3 is rejected` (new) |
+| C16 | shrunk pulse rejected | 1.3 | `shrunk pulse is rejected` |
+| C17 | rhythm word shape and threshold | 2.1/2.2 | `rhythm words are one S/L letter per pulse` (new) |
+| C18 | toVibrate returns a copy | 6.1 | `toVibrate returns a copy of the pulses` (new) |
+| C19 | tone timing follows pulses | 7.1/7.2 | `tones keep the timing of the pulses` |
+| C20 | tone frequency mapping | 7.4 | `long pulses tone at 330 Hz, short at 660 Hz` (new) |
+| C21 | tone starts cumulative | 7.3 | `tone starts are cumulative sums of earlier pulses` (new) |
+| C22 | frames alternate and chain | 8.1–8.3 | `frames alternate on and off with no gaps` (new) |
+| C23 | frames cover the whole pattern | 8.4 | `frames cover the whole pattern` |
+| C24 | flash-safe means ≤ 3 onsets/s | 9.2 | `a flash-safe pattern never has 4 flashes in any second` |
+| C25 | flash-dense is never safe | 9.1 | `a flash-dense rhythm is never flash-safe` (new) |
+| C26 | concrete flash rates | 9 | `5 flashes in 0.7 s (shake) is not flash-safe...` |
+| C27 | waveform proportionality | 13.1 | `waveform widths are proportional on a shared time scale` (new) |
+| C28 | proposal keeps kit valid | 10.2 | `a proposal always keeps the kit valid` |
+| C29 | proposal minDistance and nearest true | 10.1/10.2 | `proposal keeps minDistance and names the nearest` (new) |
+| C30 | proposals reproducible | 10.3 | `proposals are reproducible from the seed` |
+| C31 | kit can still grow | 10 | `the alert kit can still grow by one` |
+| C32 | near copy refused with nearest named | 5.2/5.3 | `a near copy of an alert is refused` |
+| C33 | plan plays each signal reps times | 11.1 | `a test plan plays every signal exactly reps times` |
+| C34 | plan avoids consecutive repeats | 11.2 | `a test plan avoids back-to-back repeats` |
+| C35 | matrix square, counts all answers | 12.1 | `the confusion matrix is square and counts every answer` (new) |
+| C36 | matrix rows match play counts | 12.1 | `confusion rows add up to how often each signal played` |
+| C37 | accuracy is the played==picked share | 12.2 | `accuracy is the share of answers where played equals picked` (new) |
+| C38 | interval contains accuracy | 12.3 | `accuracy and its interval stay honest` |
+| C39 | chance is 1/kit size | 12.4 | `chance level is 1 over the kit size` (new) |
+| C40 | wilson covers k/n | 12.5 | `wilson interval always covers k/n` (new) |
+| C41 | small n never proves | 12 | `three right out of three is not proof` |
+
+App-level properties (CAP mapping, pace, route cues, watch, kit-share P1–P8) are pinned in
+the same test file and belong to their own specs; the starter kits' validity
+(`alert starter kit is valid and distinct`, `pace starter kit is valid and distinct`) pins
+REQ-4.1 for the shipped kits.
+
+Not property-testable in this harness: player.js's `play`/`stopAll`/`modes` (need a live
+DOM, navigator.vibrate, AudioContext) — verified by the browser run of test/run.html and
+manual smoke on a device without vibration.
+```
+
+### `.kiro/specs/signal-kit/tasks.md`
+
+```markdown
+# Tasks — Signal Kit engine
+
+- [x] 1. Core: LIMITS, validate, rhythm, distance, checkKit, addPattern (REQ-1–5)
+- [x] 2. Outputs: toVibrate, toTones, toFrames, safeFlashes (REQ-6–9)
+- [x] 3. Player: play/stopAll/modes/wave, tone 330/660, reduced-motion bar (REQ-7, 13)
+- [x] 4. Propose: seeded search, farthest candidate (REQ-10)
+- [x] 5. Confusion: plan, matrix, summary, wilson (REQ-11–12)
+- [x] 6. Original property tests: C1–C7, C16, C19, C23, C24, C26, C28, C30–C34, C36, C38, C41
+- [x] 7. Starter kits valid and distinct (alert, pace, low-battery)
+- [ ] 8. Add the 20 previously-untested properties (C8–C15, C17, C18, C20–C22, C25, C27,
+       C29, C35, C37, C39, C40) to test/signal.test.js via forAll (seeded, 300 runs;
+       80–120 for kit-building cases) — code prepared 2026-11-29, blocked on write access
+- [ ] 9. Run sh test/check.sh; on any new failure, decide code-vs-property (do not weaken
+       the test)
+- [ ] 10. Spec rewrite (requirements.md, design.md, this file) — content prepared
+        2026-11-29, blocked on write access
+- [x] 11. App-level specs handled separately (alert receiver, pace coach, kit-share)
+```
+
+## What I could not do, and how to finish
+
+I could not write these files or run the suite, so there is no final test result line. To complete: re-run this session with write/shell permission (or paste the blocks above), then run `sh test/check.sh`. Expected outcome, from reading the code against each property: all 20 new cases should pass — none of them contradicts the implementation (I re-derived each against `signal.js`, `propose.js`, `confusion.js`, and `player.js`'s `wave`). If `addPattern nearest` ever fails, the likely culprit is the kit built from two adds where `b` was refused — the property already tolerates a one-pattern kit. If `proposal keeps minDistance` fails, check `propose`'s empty-kit branch (`minDistance = 1`), which the property expects exactly.
+
+One honest caveat: since I could not execute anything, the pass/fail expectation is analysis, not verification. The instruction to report whether code or property is wrong on failure stands, but only applies once the tests actually run.

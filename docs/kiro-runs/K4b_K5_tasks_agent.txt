@@ -1,0 +1,49 @@
+[tool] Reading tasks.md:1
+[tool] Reading listing .kiro
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading signal-kit.json:1, listing agents, check.sh:1
+[tool] status: Completed
+[tool] Reading listing agents
+[tool] status: Completed
+I need to check the official Kiro CLI agent config format before writing the agent file:
+[tool] Searching the web
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Searching the web
+[tool] Fetching web content
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Fetching web content
+Now I'll update tasks.md with accurate ticks based on your verification results:
+[tool] Editing tasks.md
+[tool] status: Completed
+Now look up the official Kiro CLI agent config format before writing the agent file:
+[tool] Introspecting
+[tool] status: Completed
+Now I have the exact official format. I'll write both files now:
+[tool] Creating signal-kit.json
+[tool] Creating signal-kit.json
+[tool] status: Completed
+[tool] status: Completed
+Done. Here's the summary of both jobs:
+
+---
+
+**Remaining unticked tasks** (the two that genuinely need a human in a browser):
+
+- **8.3** — Manual smoke test: Kit Designer → "Copy share link" → open copied URL in a new tab, confirm the shared kit loads with the success notice. Needs clipboard + open-in-new-tab in a real browser.
+- **8.4** — Manual tamper test: alter one character in the hash, reload, confirm readable refusal message and fallback to built-in kit. Needs a human to edit the URL bar.
+
+Everything else is ticked. All automated checks (54/54 properties, skeleton drift, app load) are verified green per your test run.
+
+---
+
+**Agent file created:** `.kiro/agents/signal-kit.json`
+
+What it does:
+- `tools`: `read`, `write`, `shell` — the three the agent may call
+- `allowedTools`: `read` only — write and shell require approval
+- `resources`: README.md + all three steering files loaded into context on every session
+- `hooks.postToolUse` on `write`: runs `sh test/check.sh` after every file write (Node or Python/headless-Chromium as available)
+- `hooks.agentSpawn`: runs `git status --short` when the agent starts so the working-tree state is visible immediately
+
+Also updated `.kiro/hooks/signal-kit.json`: removed both "Draft" descriptions, updated the `kit-guard` command from the Node-only triple invocation to `sh test/check.sh`, and updated the `new-signal` agent prompt similarly.

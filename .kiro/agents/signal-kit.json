@@ -1,0 +1,25 @@
+{
+  "name": "signal-kit",
+  "description": "Signal Kit maintenance agent. Knows the kit rules (skeleton/signal.js LIMITS, checkKit, distance), the two apps (alert-receiver, pace-coach), the kit-share encoding, and the property-based test harness. Use for adding signals, debugging tests, extending the skeleton, and reviewing share-link behaviour.",
+  "tools": ["read", "write", "shell"],
+  "allowedTools": ["read"],
+  "resources": [
+    "file://README.md",
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/tech.md",
+    "file://.kiro/steering/structure.md"
+  ],
+  "hooks": {
+    "postToolUse": [
+      {
+        "matcher": "write",
+        "command": "sh test/check.sh"
+      }
+    ],
+    "agentSpawn": [
+      {
+        "command": "git status --short"
+      }
+    ]
+  }
+}

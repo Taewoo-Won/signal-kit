@@ -1,0 +1,60 @@
+Let me re-read the current state of the test file to get the exact end so I can append cleanly.
+[tool] Reading signal.test.js:1-10, signal.test.js:291-320
+[tool] status: Completed
+[tool] Reading signal.test.js:301-320
+[tool] status: Completed
+[tool] Reading signal.test.js:286-300
+[tool] status: Completed
+Now I'll apply the changes. First, patch the imports:
+[tool] Editing signal.test.js
+[tool] status: Completed
+Now check that `int` exists in pbt.js (it does — confirmed earlier), and that `wave` is exported from player.js:
+[tool] Running: grep -n "export function wave\|export const\|export function\|^let \|^const \|^var " skeleton/player.js | head -20
+[tool] status: Completed
+[tool] Running: head -5 skeleton/player.js; echo "---"; grep "export" test/pbt.js
+[tool] status: Completed
+Now append the new test block at the end of the file:
+[tool] Editing signal.test.js
+[tool] status: Completed
+Now run the suite to see what breaks before writing the spec files:
+[tool] Running: sh test/check.sh 2>&1
+[tool] status: Completed
+All 76 cases pass. Now write the three spec files:
+[tool] Creating requirements.md
+[tool] status: Completed
+[tool] Creating design.md
+[tool] status: Completed
+[tool] Creating tasks.md
+[tool] status: Completed
+---
+
+## Properties that had no test before (20 total)
+
+| # | Property | Module |
+|---|---|---|
+| C8 | `addPattern` nearest is the true minimum-distance signal | signal.js |
+| C9 | `checkKit` reports duplicate ids | signal.js |
+| C10 | even-length pulses rejected | signal.js |
+| C11 | > 12 pulses rejected | signal.js |
+| C12 | > 4 s play rejected | signal.js |
+| C13 | non-kebab id rejected | signal.js |
+| C14 | too-short meaning rejected | signal.js |
+| C15 | priority outside 1–3 rejected | signal.js |
+| C17 | rhythm word shape and longAt threshold | signal.js |
+| C18 | `toVibrate` returns a copy | signal.js |
+| C20 | tone freq mapping (330/660 Hz) | signal.js |
+| C21 | tone starts are cumulative sums | signal.js |
+| C22 | frames alternate on/off and chain with no gaps | signal.js |
+| C25 | flash-dense rhythm (4+ onsets/s) is never flash-safe | signal.js |
+| C27 | waveform bar widths proportional on shared time scale | player.js |
+| C29 | proposal minDistance ≥ limit and equals the true minimum | propose.js |
+| C35 | confusion matrix is square and counts every answer | confusion.js |
+| C37 | accuracy equals the played==picked share | confusion.js |
+| C39 | chance is 1/kit size | confusion.js |
+| C40 | Wilson interval covers k/n with ordered in-range bounds | confusion.js |
+
+## Final test result
+
+```
+76/76 PASS — exit 0
+```

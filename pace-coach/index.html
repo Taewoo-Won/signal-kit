@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pace Coach — Signal Kit</title><link rel="stylesheet" href="./skeleton/style.css"></head><body>
+<header><p class="eyebrow"><a href="../">signal kit</a> · app 2 · <a href="../designer/">add a signal in Kit Designer</a></p><h1>Pace Coach</h1><p>Eyes on the road, ears on the street. Your phone buzzes only when you drift off pace.</p></header>
+<main>
+<p id="smsg" class="say" aria-live="polite" style="display:none"></p>
+<div class="modes" id="modes"></div>
+<h2>Run simulator</h2>
+<p class="hint">Set a target, then drag your current pace. The coach speaks only outside the ±10 s band and never repeats the same advice within 20 s.</p>
+<label class="lbl">Target pace <b id="tgtv">5:30</b> /km <input id="tgt" type="range" min="240" max="480" step="5" value="330"></label>
+<label class="lbl">Current pace <b id="curv">5:30</b> /km <input id="cur" type="range" min="180" max="540" step="5" value="330"></label>
+<p id="say" class="say" aria-live="assertive">On pace.</p>
+<h2>Replay a route</h2>
+<p class="hint">A short sample loop (made-up points for the demo, not a recorded run). Turns are found from the change in heading; the coach cues each turn and the stop.</p>
+<div class="row"><button id="replay" class="play">Replay route</button></div>
+<svg id="map" viewBox="0 0 100 100" style="width:100%;max-width:360px;height:auto;display:block;margin:8px 0"></svg>
+<p id="rsay" class="say" aria-live="assertive"></p>
+<h2>Signals</h2><ul id="kit"></ul>
+</main>
+<footer>Same skeleton as the Alert Receiver: the kit passes <code>checkKit</code> before it can play.</footer>
+<script type="module">
+import { total, rhythm, checkKit } from './skeleton/signal.js';
+import { play, wave, modes } from './skeleton/player.js';
+import { PACE_KIT } from './kit.js';
+import { loadSharedKit } from './skeleton/share.js';
+import { decide, routeCues } from './pace.js';
+const $ = s => document.querySelector(s), opts = modes($('#modes'));
+// REQ-3.1: resolve kit — shared (from hash) or built-in.
+const { usedShared, kit: KIT } = loadSharedKit(location.hash, PACE_KIT, msg => {
+  const el = $('#smsg'); el.textContent = msg; el.style.display = '';
+});
+const T = Math.max(...KIT.map(total));
+if (checkKit(KIT).length) throw new Error(checkKit(KIT).join('; '));
+$('#kit').innerHTML = KIT.map((p, i) => `<li class="sig"><b>${p.id}</b><button class="play" data-i="${i}" aria-label="play ${p.id}">Play</button><small>${p.meaning} · ${rhythm(p)} · ${total(p)} ms</small>${wave(p, T)}</li>`).join('');
+$('#kit').querySelectorAll('button').forEach(b => b.onclick = () => play(KIT[+b.dataset.i], opts()));
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; let st = {};
+function tick() {
+  const target = +$('#tgt').value, pace = +$('#cur').value; $('#tgtv').textContent = mmss(target); $('#curv').textContent = mmss(pace);
+  const r = decide(st, { pace, target, band: 10, cooldown: 20, now: performance.now() / 1000 }); st = r.state;
+  if (r.signal) { play(KIT.find(p => p.id === r.signal), opts()); $('#say').textContent = r.signal === 'faster' ? 'Buzz: speed up' : 'Buzz: slow down'; }
+  else if (Math.abs(pace - target) <= 10) $('#say').textContent = 'On pace.';
+}
+const ROUTE = [[37.5000,127.0000],[37.5030,127.0000],[37.5030,127.0040],[37.5060,127.0040],[37.5060,127.0010],[37.5045,126.9990]];
+const xs = ROUTE.map(p => p[1]), ys = ROUTE.map(p => p[0]), X = o => 10 + 80 * (o - Math.min(...xs)) / (Math.max(...xs) - Math.min(...xs)), Y = a => 90 - 80 * (a - Math.min(...ys)) / (Math.max(...ys) - Math.min(...ys));
+const cues = routeCues(ROUTE);
+$('#map').innerHTML = `<polyline points="${ROUTE.map(p => X(p[1]) + ',' + Y(p[0])).join(' ')}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` + cues.map(c => `<circle cx="${X(ROUTE[c.at][1])}" cy="${Y(ROUTE[c.at][0])}" r="4" fill="#e2562b"/>`).join('') + '<circle id="me" r="5" fill="#ece4d2"/>';
+$('#replay').onclick = () => {
+  let i = 0; const me = $('#me'), step = () => {
+    if (i >= ROUTE.length) return; me.setAttribute('cx', X(ROUTE[i][1])); me.setAttribute('cy', Y(ROUTE[i][0]));
+    const c = cues.find(c => c.at === i); if (c) { play(KIT.find(p => p.id === c.signal), opts()); $('#rsay').textContent = 'Buzz: ' + c.signal.replace('-', ' '); }
+    i++; setTimeout(step, 1800); };
+  step(); };
+$('#tgt').oninput = tick; $('#cur').oninput = tick; setInterval(tick, 5000);
+</script></body></html>

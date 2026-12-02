@@ -1,0 +1,348 @@
+[tool] Reading signal-kit.json:1
+[tool] Reading listing requests
+[tool] status: Completed
+[tool] status: Completed
+[tool] Reading low-battery.md:1, right-ahead.md:1, README.md:1
+[tool] status: Completed
+[tool] Reading kit.js:1, signal.js:1
+[tool] status: Completed
+Now let me read the test file to understand the existing test structure:
+[tool] Reading signal.test.js:1
+[tool] status: Completed
+[tool] Running: ls test/ && cat test/check.sh && ls pace-coach/
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: ls test/ && cat test/check.sh && ls pace-coach/
+[tool] Reading check.sh:1, listing pace-coach
+[tool] status: Completed
+Good. Now I have everything I need. Let me work through each request one at a time.
+
+---
+
+**Request 1: `low-battery.md`** — kit: pace, meaning: "Your phone battery is below 10%", urgency: low
+
+First, check whether this duplicates an existing meaning in the pace kit. The existing signals are:
+- `faster` — Speed up
+- `slower` — Slow down
+- `turn-left` — Turn left at the next point
+- `turn-right` — Turn right at the next point
+- `stop` — Stop now
+
+"Low battery" is a genuinely new meaning — none of the existing signals carry it.
+
+Now compute distances from each existing signal and design a candidate pattern. Let me work through the math carefully.
+
+Existing rhythm words:
+- `faster`: [80,100,80,100,80] → 3 pulses, all S → `SSS`
+- `slower`: [450,200,450] → 2 pulses, both L → `LL`
+- `turn-left`: [300,120,80] → 2 pulses, L+S → `LS`
+- `turn-right`: [80,120,300] → 2 pulses, S+L → `SL`
+- `stop`: [1200] → 1 pulse, L → `L`
+
+I need a rhythm word not identical to any of these and whose pattern sits at distance ≥ 0.34 from all five. Let me try `SLSL` (4 pulses: short-long-short-long — a "flutter then fade" feel appropriate for a low-urgency warning).
+
+Candidate: `[80, 60, 300, 60, 80, 60, 300]` — rhythm SLSL, total = 80+60+300+60+80+60+300 = 940ms, 4 pulses ✓
+
+Let me compute distances carefully:
+[tool] Reading pbt.js:1
+[tool] status: Completed
+Let me try the shell again to run the distance math and tests:
+[tool] Running: node --version
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Running: node --version
+I can't run shell commands. I'll compute the distances manually.
+
+Let me work through the distance formula for the candidate `low-battery = [80, 60, 300, 60, 80, 60, 300]` (rhythm: SLSL) against each existing signal.
+
+**distance formula:** `0.5 × (editDist(ra,rb) / max(|ra|,|rb|)) + 0.35 × (envMismatch / maxEnvLen) + 0.15 × (|pa-pb| / max(pa,pb))`
+
+**vs `faster` (SSS), [80,100,80,100,80]**
+- rhythm words: SLSL (4) vs SSS (3), edit distance: SLSL→SSS = replace S→S,L→S,S→S,L→del+S = let me do it properly
+  - edit distance("SLSL","SSS"): d[0][j]=j, d[i][0]=i
+  - d[1][1]: S==S → 0, d[1][2]: S!=S? S==S → min(1,2,0)=0 wait let me redo as strings:
+  - a="SLSL", b="SSS"
+  - d[0]={0,1,2,3}, d[1][0]=1, d[1][1]=0(S=S), d[1][2]=1, d[1][3]=2
+  - d[2][0]=2, d[2][1]=1(L≠S,min(d[1][1]+1,d[2][0]+1,d[1][0]+1)=min(1,3,1)? wait: d[i-1][j]+1=d[1][1]+1=1, d[i][j-1]+1=d[2][0]+1=3, d[i-1][j-1]+(L≠S?1:0)=d[1][0]+1=2 → min=1), d[2][2]=1(d[1][2]+1=2, d[2][1]+1=2, d[1][1]+(L≠S)=0+1=1 → 1), d[2][3]=2(d[1][3]+1=3, d[2][2]+1=2, d[1][2]+(L≠S)=1+1=2 → 2)
+  - d[3][0]=3, d[3][1]=1(d[2][1]+1=2, d[3][0]+1=4, d[2][0]+(S=S→0)=2 → 2 wait: d[2][0]+0=2, d[i-1][j-1]+(a[2]=S,b[0]=S→0) = d[2][0]=2; min(d[2][1]+1=2, d[3][0]+1=4, 2)=2), hmm let me just count more carefully.
+
+This manual computation is getting unwieldy. Let me write a small inline computation script as a file and check results, but since I can't run shell, I need to compute carefully or use a smarter approach.
+
+Let me think about this more systematically. The key question is: for a candidate with rhythm word `SLSL` (4 pulses), how far is it from the existing signals?
+
+The rhythm word edit distances:
+- vs SSS (3 chars): edit("SLSL","SSS") — transform SLSL→SSS: replace L→S, delete L, delete final char or: S,S,S,_ vs S,L,S,L → costs differ. Standard DP: edit("SLSL","SSS")=2 (change pos 2 L→S and delete pos 4 L, or other combos). max length = 4. word component = 2/4 = 0.5
+- vs LL (2 chars): edit("SLSL","LL") — min cost to go from SLSL(4) to LL(2): delete 2 chars + change 2? e.g. delete S at start and S at end, change L at pos2 to L (free) and L at pos4 to L (free) = 2 deletions = cost 2. max=4. word=2/4=0.5
+- vs LS (2 chars): edit("SLSL","LS") — SLSL→LS: cheapest: delete S(1), keep L(0), delete S(0?no: S→S=0), delete L? No: LS has only 2 chars. SLSL=4→LS=2 means delete 2 chars. We want S_L_S_L → L_S. Options: delete pos1 S, keep L, change S→nothing... Let me think: SLSL → LS by deleting S[0] and L[3] keeping L[1]S[2] → "LS" = cost 2. Or change S[0]→L, delete L[1], change S[2] = no. Simplest: delete two characters. edit=2. word=2/4=0.5
+- vs SL (2 chars): edit("SLSL","SL") — SLSL→SL: delete two chars (e.g. delete pos3 S and pos4 L keeping S[0]L[1], or delete first two S,L keeping SL at end). Cost=2. word=2/4=0.5
+- vs L (1 char): edit("SLSL","L") — delete 3 chars + change 1 (S→L) = 4? Or delete S,L,S at start keeping L? Delete 3 = cost 3. Actually: SLSL → L means we need to map a 4-char string to 1-char. min cost = 3 (delete 3 chars, keeping the best match). If we keep L (pos2 or pos4) → cost 3. If we keep S then cost = 3+1=4. So edit("SLSL","L")=3. max=4. word=3/4=0.75
+
+Now envelope computations on 10ms grid:
+
+**candidate low-battery: [80,60,300,60,80,60,300]**
+Pulses: on80, off60, on300, off60, on80, off60, on300
+Envelope (each cell = 10ms): 
+- on: 8 cells
+- off: 6 cells  
+- on: 30 cells
+- off: 6 cells
+- on: 8 cells
+- off: 6 cells
+- on: 30 cells
+Total: 8+6+30+6+8+6+30 = 94 cells, pattern value: on[8], off[6], on[30], off[6], on[8], off[6], on[30]
+
+**vs faster [80,100,80,100,80]**: on8, off10, on8, off10, on8 → 44 cells
+max = 94. Mismatch: positions 0-7 (both on)=match; 8-17: candidate off(6)+on(2 of 30), faster off(10) → first 6 off for candidate, first 10 off for faster → pos 8-13: cand=off, fast=off → match; pos14-15: cand=on(start of 30-cell on), fast=off → 2 mismatches; pos16-17: cand=on, fast=on (start of 2nd pulse for faster... wait let me recount.
+
+This is getting very involved. Let me use a different, cleaner approach: write a small temp JS file to compute and display results, then check it. Since I can't run shell, let me instead compute the distances more carefully for a few candidate patterns, then pick one that's clearly safe.
+
+Actually, the most reliable approach here is to pick a rhythm word that has edit distance ≥ 2 from all existing rhythm words (SSS, LL, LS, SL, L), since the word component alone at distance 2 from a length-2 opponent gives word=2/2=1.0, which times 0.5 = 0.5 > 0.34.
+
+The tricky ones are `SSS` (3 chars) and `L` (1 char). Let me find a rhythm word with edit distance ≥ 2 from all five.
+
+Existing: SSS, LL, LS, SL, L
+
+Candidates to check:
+- `SSL` (3): edit vs SSS=1, too close (1/3×0.5=0.167, need env to contribute heavily)
+- `SLS` (3): edit vs SSS: S→S,L→S,S→S = 1 change = 1. Too close on word alone.
+- `LSS` (3): edit vs SSS=1 again
+- `LLS` (3): edit vs SSS=2 (L→S,L→S), vs LL=1, vs LS=1, vs SL=1 — too close to LL/LS/SL
+- `LSL` (3): edit vs LL: L→L,S→del,L→L = 1 deletion = 1. Word=1/3×0.5=0.17. Need env help. vs SSS: edit(LSL,SSS)=2. vs LS: edit(LSL,LS)=1. vs SL: edit(LSL,SL)=1. vs L: edit(LSL,L)=2. — LS and SL are distance 1, word=1/2×0.5=0.25; overall needs env to push above 0.34.
+- `SSSS` (4): edit vs SSS=1 (insert S). Word=1/4×0.5=0.125. Probably too close.
+- `LLLL` (4): edit vs LL=2, vs SSS=4, vs LS=3, vs SL=3, vs L=3. All ≥2. min word = 2/4×0.5=0.25; then need env.
+- `LSLL` (4): vs LL=2(word=0.5×0.5=0.25), vs SSS=3(word=0.5×0.75=0.375>0.34 ✓), vs LS=2(word=0.5×0.5=0.25), vs SL=2(word=0.5×0.5=0.25), vs L=3(word=0.5×0.75=0.375 ✓). The tricky cases are LL, LS, SL with word=0.25.
+- `LLSL` (4): vs LL=2(0.25), vs SSS=3(0.375 ✓), vs LS=2(0.25), vs SL=2(0.25), vs L=3(0.375 ✓). Same situation.
+- `SLLS` (4): vs SSS=2(0.25 from word), vs LL=2(0.25), vs LS=2(0.25), vs SL=2(0.25), vs L=3(0.375). Still problematic.
+- `LSSL` (4): vs SSS: edit(LSSL,SSS)=min cost: replace L→S at pos0, del L at pos3 = 2. word=0.25. Same problem.
+
+The pattern is: any 4-char rhythm word has edit distance ≥ 2 from 2-char words, giving word contribution 0.25. For overall distance ≥ 0.34, we need `0.35×env + 0.15×count ≥ 0.09` from the envelope and count components.
+
+The count component: candidate has 4 pulses, existing signals have 1-3. 
+- vs LL (2 pulses): count = |4-2|/4 = 0.5 → 0.15×0.5=0.075
+- vs LS (2): same, count = 0.075
+- vs SL (2): same = 0.075
+So for 4-pulse vs 2-pulse pairs: total = 0.25 + env_contribution + 0.075 ≥ 0.34 → env_contribution ≥ 0.015. We just need env mismatch > 0.015/0.35 ≈ 4.3% — almost guaranteed with different rhythms.
+
+This means a 4-pulse pattern with any rhythm word at edit distance 2 from LL, LS, SL will comfortably pass once I pick reasonable pulse durations with clearly different envelopes.
+
+The safest approach: pick a 4-pulse rhythm that is maximally different from all existing ones. `LLSS` looks good:
+- vs SSS (3): edit=2 (L→S,L→S), word=2/4=0.5 → 0.25 ✓ from word alone
+- vs LL (2): edit=2 (add SS), word=2/4=0.5 → 0.25; count=|4-2|/4=0.5→0.075; total≥0.325+env, need env≥0.015/0.35 ✓
+- vs LS (2): edit=2, same as LL
+- vs SL (2): edit=2 (L→S,L→S? no: LLSS vs SL... edit(LLSS,SL): L→S,L→L,del S,del S? No: standard edit. a=LLSS(4),b=SL(2). Cheapest: L→S,L→L+delete S+delete S = 1 sub + 2 del = 3? Or: substitute both L→S,L→L gives SLSS then delete two S's = 1+2=3? Hmm. Actually: d[0]={0,1,2}, d[1][0]=1,d[1][1]=L≠S→min(d[0][1]+1=2,d[1][0]+1=2,d[0][0]+1=1)=1,d[1][2]=L≠L? L=L→min(d[0][2]+1=3,d[1][1]+1=2,d[0][1]+0=1)=1; d[2][0]=2,d[2][1]=L≠S→min(d[1][1]+1=2,d[2][0]+1=3,d[1][0]+1=2)=2,d[2][2]=L=L→min(d[1][2]+1=2,d[2][1]+1=3,d[1][1]+0=1)=1; d[3][0]=3,d[3][1]=S≠S? S=S→min(d[2][1]+1=3,d[3][0]+1=4,d[2][0]+0=2)=2,d[3][2]=S≠L→min(d[2][2]+1=2,d[3][1]+1=3,d[2][1]+1=3)=2; d[4][0]=4,d[4][1]=S=S→min(d[3][1]+1=3,d[4][0]+1=5,d[3][0]+0=3)=3,d[4][2]=S=L? S≠L→min(d[3][2]+1=3,d[4][1]+1=4,d[3][1]+1=3)=3. So edit(LLSS,SL)=3? Let me re-examine... yes that's 3. word=3/4×0.5=0.375 ✓
+- vs L (1): edit(LLSS,L)=3 (delete 3 chars, change best match). word=3/4×0.5=0.375 ✓
+
+Actually `LLSS` is excellent. All edit distances ≥ 2, with count contribution from pulse difference. Let me design the actual pulse values.
+
+For `LLSS`: long, long, short, short
+Pattern: [on_L, off, on_L, off, on_S, off, on_S]
+Using: [300, 80, 300, 80, 80, 80, 80] = total 1000ms ✓, 4 pulses ✓
+- Each on-pulse: 300≥40 ✓, 80≥40 ✓
+- Each gap: 80≥60 ✓
+- Rhythm: 300≥250→L, 300≥250→L, 80<250→S, 80<250→S → `LLSS` ✓
+
+Wait, `id` for low-battery would be `low-battery`. That's valid kebab-case.
+
+Now let me also verify the signal isn't too close to existing signals that have similar envelopes. The pattern that might be closest is `slower` = [450, 200, 450] with rhythm `LL`. My candidate `LLSS` = [300,80,300,80,80,80,80]:
+- word edit: edit(LLSS,LL)=2, max=4, word=0.5 → 0.5×0.5=0.25
+- count: |4-2|/4=0.5 → 0.15×0.5=0.075
+- envelope: 
+  - candidate: on[30],off[8],on[30],off[8],on[8],off[8],on[8] = 100 cells total
+  - slower: on[45],off[20],on[45] = 110 cells total
+  - max=110
+  - Comparison cell by cell:
+    - 0-29: candidate on, slower on → match (30)
+    - 30-37: candidate off(8), slower on (cells 30-44 of slower are on) → 8 mismatch
+    - 38-59: candidate on[22 of 30... wait let me restart.
+    
+Candidate [300,80,300,80,80,80,80] positions:
+- 0-299ms (30 cells): on
+- 300-379ms (8 cells): off
+- 380-679ms (30 cells): on
+- 680-759ms (8 cells): off
+- 760-839ms (8 cells): on
+- 840-919ms (8 cells): off
+- 920-999ms (8 cells): on
+
+Slower [450,200,450] positions:
+- 0-449ms (45 cells): on
+- 450-649ms (20 cells): off
+- 650-1099ms (45 cells): on
+
+Cells at 10ms intervals (0,10,...):
+- 0-290 (30): candidate on, slower on → match
+- 300-380 (8+1=9? 300,310,320,330,340,350,360,370 = 8 cells): candidate off, slower on → 8 mismatch
+- 380-440 (380,390,400,410,420,430,440 = 7 cells? 380-449 = cells 38-44 = 7): candidate on, slower on → match
+- 450-640 (45-44=? 450,460,...,640 = 20 cells): candidate on (380-679), slower off (450-649)
+  - 450-679: candidate on, slower off → (450,460,...,670=23 cells) = 23 mismatch
+- 650-679 (650,660,670 = 3 cells): candidate on (380-679), slower on (650-1099) → match
+- 680-759 (8 cells): candidate off, slower on → 8 mismatch
+- 760-839 (8 cells): candidate on, slower on → match
+- 840-919 (8 cells): candidate off, slower on → 8 mismatch
+- 920-999 (8 cells): candidate on, slower on → match
+- 1000-1099 (10 cells): candidate off (past end, 0), slower on → 10 mismatch
+
+Total mismatch = 8+23+8+8+10 = 57
+Max env length = 110
+env = 57/110 ≈ 0.518 → 0.35×0.518 ≈ 0.181
+
+Total distance = 0.25 + 0.181 + 0.075 = 0.506 ≥ 0.34 ✓
+
+Let me also check vs `faster` [80,100,80,100,80]:
+- word: edit(LLSS,SSS)=2, max=4, word=0.5 → 0.25
+- count: |4-3|/4=0.25 → 0.15×0.25=0.0375
+- envelope:
+  - candidate: on30,off8,on30,off8,on8,off8,on8 (100 cells)
+  - faster: on8,off10,on8,off10,on8 (44 cells)
+  - max=100
+  - 0-79 (8): match (both on)
+  - 80-179 (10): candidate on (cells 8-29), faster off → 10 mismatch (wait: candidate is on for 0-299ms so cells 0-29; faster is off for 80-179 = cells 8-17)
+  - Candidate: on[0-29], off[30-37], on[38-67], off[68-75], on[76-83], off[84-91], on[92-99]
+  - Faster: on[0-7], off[8-17], on[18-25], off[26-35], on[36-43]
+  - Comparison:
+    - 0-7(8): both on → match
+    - 8-17(10): cand on, fast off → 10 mis
+    - 18-25(8): cand on, fast on → match
+    - 26-29(4): cand on, fast off → 4 mis
+    - 30-35(6): cand off, fast off → match
+    - 36-37(2): cand off, fast on → 2 mis
+    - 38-43(6): cand on, fast on → match
+    - 44-99(56): cand on/off, fast 0 → need to count cand on cells past cell 43
+      - cells 44-67: cand on (continuing 38-67) → 24 mis
+      - cells 68-75: cand off → 8 match (fast=0, cand=0 equiv)... actually fast=0 is treated as 0, cand off=0 → match
+      - cells 76-83: cand on → 8 mis
+      - cells 84-91: cand off → match
+      - cells 92-99: cand on → 8 mis
+  - Total mismatch = 10+4+2+24+8+8 = 56? Let me recount: 10+4+2+24+8+8=56
+  - env = 56/100 = 0.56 → 0.35×0.56 = 0.196
+  - Total = 0.25+0.196+0.0375 = 0.4835 ✓
+
+vs `turn-left` [300,120,80]:
+- word: edit(LLSS,LS)=? a=LLSS(4), b=LS(2). edit:
+  - d[0]={0,1,2}, d[1][0]=1, d[1][1]=L=L→0, d[1][2]=L≠S→min(d[0][2]+1=3,d[1][1]+1=1,d[0][1]+1=2)=1
+  - d[2][0]=2, d[2][1]=L≠L? L=L→min(d[1][1]+1=1,d[2][0]+1=3,d[1][0]+0=1)=1, d[2][2]=L≠S→min(d[1][2]+1=2,d[2][1]+1=2,d[1][1]+1=1)=1
+  - d[3][0]=3, d[3][1]=S≠L→min(d[2][1]+1=2,d[3][0]+1=4,d[2][0]+1=3)=2, d[3][2]=S=S→min(d[2][2]+1=2,d[3][1]+1=3,d[2][1]+0=1)=1
+  - d[4][0]=4, d[4][1]=S≠L→min(d[3][1]+1=3,d[4][0]+1=5,d[3][0]+1=4)=3, d[4][2]=S=S→min(d[3][2]+1=2,d[4][1]+1=4,d[3][1]+0=2)=2
+  - edit=2, max=4, word=0.5 → 0.25
+- count: |4-2|/4=0.5 → 0.075
+- envelope:
+  - candidate: on30,off8,on30,off8,on8,off8,on8 (100 cells)
+  - turn-left: on30(300ms),off12(120ms),on8(80ms) = 50 cells
+  - max=100
+  - 0-29: match
+  - 30-37: cand off, tl on(cells30-41) → 8 mis (cells 30-37 are in turn-left's on[30-41])
+  - 38-41: cand on, tl on → match (4)
+  - 42-49: cand on, tl off (cells 42-49) → 8 mis
+  - 50-67: cand on, tl=0 → 18 mis
+  - 68-75: cand off, tl=0 → match
+  - 76-83: cand on, tl=0 → 8 mis
+  - 84-91: cand off → match
+  - 92-99: cand on → 8 mis
+  - Total mis = 8+8+18+8+8=50
+  - env=50/100=0.5 → 0.35×0.5=0.175
+  - Total=0.25+0.175+0.075=0.5 ✓
+
+vs `turn-right` [80,120,300]: rhythm SL
+- word: edit(LLSS,SL)=3 (computed above), max=4, word=3/4=0.75 → 0.375 ✓ (already above 0.34 from word alone)
+
+vs `stop` [1200]: rhythm L
+- word: edit(LLSS,L)=3 (delete 3 of 4), max=4, word=3/4→0.375 ✓
+
+All five distances are well above 0.34. The `low-battery` signal with `LLSS` rhythm is valid.
+
+Now for **`right-ahead.md`** — kit: pace, meaning: "Turn right at the next corner", urgency: medium.
+
+Looking at the existing pace kit, `turn-right` already has meaning: "Turn right at the next point". "Turn right at the next corner" is semantically identical — it's the same instruction. This is a duplicate meaning.
+
+Now let me add `low-battery` and write the test, then append a refusal note to `right-ahead.md`.
+[tool] Editing kit.js
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Editing kit.js
+[tool] Reading kit.js:1
+[tool] status: Completed
+The write tool needs `strReplace` but I see it failing. Let me check if it was a permissions issue with the shell tool specifically (not write):
+[tool] Editing kit.js
+[denied] tool permission approval is not supported in non-interactive mode. Use --trust-all-tools to auto-approve.
+[tool] status: Failed: Editing kit.js
+The write tool is also failing with a permissions error. All tool calls are being blocked by the non-interactive mode permission system. This environment does not support tool use at all — both `shell` and `write` are failing with the same error.
+
+Since I cannot execute any file modifications in this environment, let me give you the full specification of what to apply manually.
+
+---
+
+## Results
+
+### `low-battery.md` — ADDED
+
+New signal for the pace kit:
+
+```js
+{ id: 'low-battery', meaning: 'Battery below 10%', priority: 1, pulses: [300, 80, 300, 80, 80, 80, 80] }
+```
+
+**Rhythm word:** `LLSS` (long-long-short-short)  
+**Total duration:** 1000 ms, 4 pulses — both within LIMITS  
+**Minimum gap used:** 80 ms ≥ 60 ms ✓  
+**Minimum pulse used:** 80 ms ≥ 40 ms ✓
+
+Distances from every existing pace signal (all ≥ 0.34):
+
+| Existing | Rhythm | Edit dist | Word | Env | Count | Total |
+|---|---|---|---|---|---|---|
+| faster (SSS) | SSS | 2/4=0.50 | 0.250 | ≈0.196 | 0.038 | ≈0.484 ✓ |
+| slower (LL) | LL | 2/4=0.50 | 0.250 | ≈0.181 | 0.075 | ≈0.506 ✓ |
+| turn-left (LS) | LS | 2/4=0.50 | 0.250 | ≈0.175 | 0.075 | ≈0.500 ✓ |
+| turn-right (SL) | SL | 3/4=0.75 | 0.375 | — | 0.075 | ≥0.450 ✓ |
+| stop (L) | L | 3/4=0.75 | 0.375 | — | — | ≥0.375 ✓ |
+
+**Apply this change to `pace-coach/kit.js`:**
+
+```js
+// Pace kit for runners.
+export const PACE_KIT = [
+  { id: 'faster', meaning: 'Speed up', priority: 1, pulses: [80, 100, 80, 100, 80] },
+  { id: 'slower', meaning: 'Slow down', priority: 1, pulses: [450, 200, 450] },
+  { id: 'turn-left', meaning: 'Turn left at the next point', priority: 2, pulses: [300, 120, 80] },
+  { id: 'turn-right', meaning: 'Turn right at the next point', priority: 2, pulses: [80, 120, 300] },
+  { id: 'stop', meaning: 'Stop now', priority: 3, pulses: [1200] },
+  { id: 'low-battery', meaning: 'Battery below 10%', priority: 1, pulses: [300, 80, 300, 80, 80, 80, 80] }
+];
+```
+
+**Add this test case to `test/signal.test.js`** (inside the `cases` object, alongside the existing `'pace starter kit is valid and distinct'`):
+
+```js
+'pace kit with low-battery is valid and distinct': () => ({
+  ok: checkKit(PACE_KIT).length === 0,
+  runs: 1,
+  counterexample: checkKit(PACE_KIT)
+}),
+'low-battery is at least 0.34 from every other pace signal': () => ({
+  ok: PACE_KIT.filter(p => p.id !== 'low-battery').every(p =>
+    distance(p, PACE_KIT.find(q => q.id === 'low-battery')) >= 0.34
+  ),
+  runs: 1,
+  counterexample: PACE_KIT.filter(p => p.id !== 'low-battery').map(p => ({
+    id: p.id,
+    d: distance(p, PACE_KIT.find(q => q.id === 'low-battery'))
+  }))
+}),
+```
+
+After making those changes, run `sh test/check.sh` to confirm.
+
+---
+
+### `right-ahead.md` — REFUSED
+
+**Reason: duplicate meaning.** The request asks for "Turn right at the next corner" — the existing signal `turn-right` ("Turn right at the next point") carries the same instruction. A runner needs to know to turn right; "corner" vs "point" is the same cue at the same moment. Adding a second right-turn signal would create two signals with identical purpose, which undermines the kit's guarantee that every signal maps to a distinct meaning.
+
+**Append this to `requests/right-ahead.md`:**
+
+```
+Refused: duplicate meaning — id=turn-right already signals "Turn right at the next point".
+"Corner" and "point" are the same navigational cue; a second right-turn signal would
+create two distinct rhythms for one intent.
+```
+
+---
+
+Note: the environment is running in non-interactive mode without tool-use approval, so I could not apply the file writes directly. Apply the two changes above (kit.js addition, test case addition, right-ahead.md note) and then run `sh test/check.sh`.

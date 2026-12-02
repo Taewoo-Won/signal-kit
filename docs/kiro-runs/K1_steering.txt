@@ -1,0 +1,20 @@
+[tool] Reading listing app
+[tool] status: Completed
+[tool] Reading signal.js:1, player.js:1, kit.js:1, cap.js:1, watch.js:1, kit.js:1, pace.js:1, propose.js:1, confusion.js:1, pbt.js:1, cli.mjs:1, sync-skeleton.mjs:1
+[tool] status: Completed
+[tool] Reading signal.test.js:1, signal-kit.json:1, run.html:1, index.html:1
+[tool] status: Completed
+I now have everything I need. Let me write the three steering files.
+[tool] Creating product.md
+[tool] Creating tech.md
+[tool] Creating structure.md
+[tool] status: Completed
+[tool] status: Completed
+[tool] status: Completed
+Done. Here's what changed across the three files:
+
+**product.md** — Replaced the short draft (which had no headings and read like a scratchpad note) with a fully structured file covering what Signal Kit is, both apps and their users, the two supporting tools (Kit Designer and Can you tell them apart?), and the product rules. The "draft written before Kiro" marker is gone.
+
+**tech.md** — Created from scratch. Covers the plain-ES-modules/no-build-step stack, the three browser APIs used (Vibration, Web Audio, light overlay) with the exact behaviour visible in `player.js`, the signal maths constants from `signal.js` (`LIMITS`, the distance formula, rhythm-word encoding), and the property-based test setup (location, seed, 300 runs default, browser and Node runners).
+
+**structure.md** — Created from scratch. Contains the folder layout matching what is actually on disk (6-signal alert kit, 5-signal pace kit, `propose.js` and `confusion.js` in `skeleton/`), the skeleton-copy rule grounded in `sync-skeleton.mjs`, and the two hooks exactly as they appear in `signal-kit.json` — without the "Draft" labels that were in the hooks file.

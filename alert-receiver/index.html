@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alert Receiver — Signal Kit</title><link rel="stylesheet" href="./skeleton/style.css"></head><body>
+<header><p class="eyebrow"><a href="../">signal kit</a> · app 1 · <a href="../designer/">add a signal in Kit Designer</a></p><h1>Alert Receiver</h1><p>Official alerts you can feel. Each alert gets one rhythm for the action it asks for — the words stay exactly as issued.</p></header>
+<main>
+<div class="modes" id="modes"></div>
+<h2 id="kith">Signals</h2><ul id="kit"></ul>
+<h2>Watch a place</h2>
+<p class="hint">Pick a state or use your location, then start watching. The page checks every 60 seconds and plays the most urgent new signal by itself — keep it open.</p>
+<div class="row"><select id="area" aria-label="US state"><option value="">State…</option><option>AL</option><option>AK</option><option>AZ</option><option>AR</option><option>CA</option><option>CO</option><option>CT</option><option>DE</option><option>DC</option><option>FL</option><option>GA</option><option>HI</option><option>ID</option><option>IL</option><option>IN</option><option>IA</option><option>KS</option><option>KY</option><option>LA</option><option>ME</option><option>MD</option><option>MA</option><option>MI</option><option>MN</option><option>MS</option><option>MO</option><option>MT</option><option>NE</option><option>NV</option><option>NH</option><option>NJ</option><option>NM</option><option>NY</option><option>NC</option><option>ND</option><option>OH</option><option>OK</option><option>OR</option><option>PA</option><option>PR</option><option>RI</option><option>SC</option><option>SD</option><option>TN</option><option>TX</option><option>UT</option><option>VT</option><option>VA</option><option>WA</option><option>WV</option><option>WI</option><option>WY</option></select><button id="here">Use my location</button></div>
+<div class="row"><button id="watch" class="play">Start watching</button></div>
+<p id="wmsg" class="say" aria-live="assertive"></p>
+<h2>Live alerts</h2>
+<p class="hint">Real CAP alerts from the US National Weather Service. The signal is chosen from the standard CAP <code>responseType</code>; test and exercise messages are shown but never signalled.</p>
+<div class="row"><button id="live">Load live alerts</button><button id="demo">Saved sample (offline)</button></div>
+<p class="note-box">A demo of a signal layer, not an alerting service. A web page cannot vibrate in the background — rely on your official emergency alerts.</p>
+<p id="msg" class="hint" aria-live="polite"></p><ol id="alerts"></ol>
+</main>
+<footer>The kit passes <code>checkKit</code>: every pulse ≥ 40 ms, every gap ≥ 60 ms, every pair of signals at distance ≥ 0.34.</footer>
+<script type="module">
+import { total, rhythm, checkKit } from './skeleton/signal.js';
+import { play, wave, modes } from './skeleton/player.js';
+import { ALERT_KIT } from './kit.js';
+import { loadSharedKit } from './skeleton/share.js';
+import { alertsFrom } from './cap.js';
+import { nextSignal } from './watch.js';
+const $ = s => document.querySelector(s), opts = modes($('#modes'));
+// REQ-3.1: resolve kit — shared (from hash) or built-in.
+const { usedShared, kit: KIT } = loadSharedKit(location.hash, ALERT_KIT, msg => { $('#wmsg').textContent = msg; });
+const T = Math.max(...KIT.map(total));
+if (checkKit(KIT).length) throw new Error(checkKit(KIT).join('; '));
+$('#kith').textContent = `The ${KIT.length} signals${usedShared ? ' (shared kit)' : ''}`;
+$('#kit').innerHTML = KIT.map((p, i) => `<li class="sig"><b>${p.id}</b><button class="play" data-i="${i}" aria-label="play ${p.id}">Play</button><small>${p.meaning} · ${rhythm(p)} · ${total(p)} ms</small>${wave(p, T)}</li>`).join('');
+$('#kit').querySelectorAll('button').forEach(b => b.onclick = () => play(KIT[+b.dataset.i], opts()));
+function render(gj, label) {
+  const rows = alertsFrom(gj), ol = $('#alerts'); ol.textContent = ''; $('#msg').textContent = `${rows.length} alerts · ${label}`;
+  rows.slice(0, 25).forEach(({ alert, signal }) => {
+    const li = document.createElement('li'); li.className = 'alert'; const top = document.createElement('div'); top.className = 'top';
+    if (signal.id) { const b = document.createElement('button'); b.className = 'play'; b.textContent = 'Play'; b.setAttribute('aria-label', `play ${signal.id} for ${alert.event}`); b.onclick = () => play(KIT.find(k => k.id === signal.id), opts()); top.append(b); }
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = signal.id || 'no signal';
+    const why = document.createElement('small'); why.className = 'hint'; why.textContent = signal.why; top.append(tag, why);
+    const orig = document.createElement('p'); orig.className = 'orig'; orig.textContent = [alert.headline, alert.description, alert.instruction].filter(Boolean).join('\n\n'); // unchanged, as issued
+    const meta = document.createElement('small'); meta.className = 'hint'; const expired = alert.expires && new Date(alert.expires) < new Date();
+    meta.textContent = [alert.event, alert.severity, alert.urgency, alert.areaDesc, alert.expires && ((expired ? 'expired ' : 'expires ') + alert.expires)].filter(Boolean).join(' · ');
+    li.append(top, meta, orig); ol.append(li);
+  });
+}
+$('#live').onclick = async () => { $('#msg').textContent = 'loading…';
+  try { const r = await fetch('https://api.weather.gov/alerts/active', { headers: { Accept: 'application/geo+json' } }); if (!r.ok) throw new Error(r.status); render(await r.json(), 'live from api.weather.gov'); }
+  catch (e) { $('#msg').textContent = 'live feed unavailable (' + e.message + ') — try the saved sample'; } };
+let where = '', seen = new Set(), timer = null, lock = null;
+$('#area').onchange = () => { where = $('#area').value ? 'area=' + $('#area').value : ''; $('#wmsg').textContent = where ? 'Watching: ' + $('#area').value : ''; };
+$('#here').onclick = () => navigator.geolocation.getCurrentPosition(
+  p => { where = `point=${p.coords.latitude.toFixed(4)},${p.coords.longitude.toFixed(4)}`; $('#wmsg').textContent = 'Watching your location'; },
+  e => { $('#wmsg').textContent = 'location unavailable — pick a state'; });
+async function poll() {
+  try {
+    const r = await fetch('https://api.weather.gov/alerts/active?' + where, { headers: { Accept: 'application/geo+json' } }); if (!r.ok) throw new Error(r.status);
+    const gj = await r.json(); render(gj, 'live · ' + (where || 'all US') + ' · ' + new Date().toLocaleTimeString());
+    const n = nextSignal(seen, gj.features); seen = n.seen;
+    if (n.play) { play(KIT.find(k => k.id === n.play.signal.id), opts()); $('#wmsg').textContent = `${n.play.signal.id.toUpperCase()} — ${n.play.alert.event}`; }
+  } catch (e) { $('#msg').textContent = 'check failed (' + e.message + '), retrying in 60 s'; }
+}
+$('#watch').onclick = async () => {
+  if (timer) { clearInterval(timer); timer = null; lock?.release?.(); $('#watch').textContent = 'Start watching'; return; }
+  if (!where) { $('#wmsg').textContent = 'Pick a state or use your location first'; return; }
+  try { lock = await navigator.wakeLock?.request('screen'); } catch (e) {}
+  seen = new Set(); await poll(); timer = setInterval(poll, 60000); $('#watch').textContent = 'Stop watching';
+};
+$('#demo').onclick = async () => render(await (await fetch('./data/sample_nws_20261122.json')).json(), 'saved sample, NWS 2026-11-22 09:04 UTC');
+</script></body></html>

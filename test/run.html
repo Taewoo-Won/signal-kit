@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>tests</title><pre id="out"></pre>
+<script type="module">
+import { cases } from './signal.test.js';
+const res = {}; for (const [k, f] of Object.entries(cases)) { try { res[k] = f(); } catch (e) { res[k] = { ok: false, error: String(e) }; } }
+window.__results = res; document.getElementById('out').textContent = JSON.stringify(res, null, 1);
+</script>

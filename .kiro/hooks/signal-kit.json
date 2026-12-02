@@ -1,0 +1,26 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "kit-guard",
+      "description": "Whenever the skeleton or a kit changes: copy skeleton/ into both app folders so either folder can be served alone, then run the property tests. A failing kit never stays saved silently.",
+      "trigger": "PostFileSave",
+      "matcher": "^(skeleton/|alert-receiver/[^/]+\\.js$|pace-coach/[^/]+\\.js$)",
+      "action": {
+        "type": "command",
+        "command": "sh test/check.sh"
+      },
+      "timeout": 60
+    },
+    {
+      "name": "new-signal",
+      "description": "Save a plain-English request under requests/ and this agent proposes a pattern, adds it and a matching test, then runs the full test suite. It rolls back automatically if anything fails and never loosens LIMITS to make a pattern fit.",
+      "trigger": "PostFileSave",
+      "matcher": "requests/.*\\.md$",
+      "action": {
+        "type": "agent",
+        "prompt": "A new signal was requested in the saved file under requests/. 1) Read the request and the kit it belongs to in that app folder (alert-receiver/kit.js or pace-coach/kit.js). 2) Propose one pattern (odd-length on/off ms list) that follows LIMITS in skeleton/signal.js and whose rhythm word differs from every existing signal in that kit. 3) Add it to the kit and add a test case in test/signal.test.js asserting the kit still passes checkKit. 4) Run `sh test/check.sh`. 5) If anything fails, remove the pattern and the test, and append to the request file the nearest existing signal and the distance that blocked it. Never loosen LIMITS to make a pattern fit."
+      }
+    }
+  ]
+}

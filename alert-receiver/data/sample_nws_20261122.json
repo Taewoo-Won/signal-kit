@@ -1,0 +1,147 @@
+{
+ "source": "https://api.weather.gov/alerts/active",
+ "retrieved": "2026-11-22T09:04Z",
+ "note": "US National Weather Service public alerts (US government work). Saved unchanged for offline demo mode; fields trimmed to those the app reads.",
+ "features": [
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.807576cb441fd26f8e45d738c53785095439fa8c.001.1",
+    "areaDesc": "Matagorda Bay; Coastal waters from Freeport to Matagorda Ship Channel TX out 20 NM",
+    "sent": "2026-11-22T03:03:00-06:00",
+    "expires": "2026-11-22T11:15:00-06:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Observed",
+    "urgency": "Expected",
+    "event": "Marine Weather Statement",
+    "senderName": "NWS Houston/Galveston TX",
+    "headline": "Marine Weather Statement issued November 22 at 3:03AM CST by NWS Houston/Galveston TX",
+    "description": "Patchy dense fog is occurring in the vicinity of Matagorda Bay and\ncoastal Matagorda County. Localized shutout conditions are\nexpected. A Marine Dense Fog Advisory would be warranted if fog\ncan manage to become more widespread.",
+    "instruction": null,
+    "response": "Monitor"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.b841b3f19bee2202e788d3cd89ef82668dce2433.001.1",
+    "areaDesc": "Northern Coastal Humboldt; Southeastern Interior Humboldt",
+    "sent": "2026-11-22T01:02:00-08:00",
+    "expires": "2026-11-22T01:30:00-08:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Observed",
+    "urgency": "Expected",
+    "event": "Special Weather Statement",
+    "senderName": "NWS Eureka CA",
+    "headline": "Special Weather Statement issued November 22 at 1:02AM PST by NWS Eureka CA",
+    "description": "At 102 AM PST, Doppler radar was tracking a line of showers extending\nfrom 9 miles northwest of Eureka to 5 miles west of Fortuna, or\nextending from 9 miles northwest of Eureka to 14 miles south of\nEureka, moving east at 15 mph.\n\nHAZARD...Pea size hail.\n\nSOURCE...Radar indicated.\n\nIMPACT...Minor damage to outdoor objects is possible.\n\nLocations impacted include...\nEureka, Arcata, Fortuna, McKinleyville, Ferndale, Pine Hills,\nCutten, Freshwater, Myrtletown, Bayview, Humboldt Hill, Samoa,\nFernbridge, Loleta, Rohnerville, Hydesville, Arcata Arpt and\nFieldbrook.",
+    "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.",
+    "response": "Execute"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.13a576cc435be17ce50774c26144e349e0d1fe07.001.1",
+    "areaDesc": "Monroe Upper Keys; Monroe Middle Keys; Monroe Lower Keys",
+    "sent": "2026-11-22T03:59:00-05:00",
+    "expires": "2026-11-22T17:00:00-05:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Coastal Flood Statement",
+    "senderName": "NWS Key West FL",
+    "headline": "Coastal Flood Statement issued November 22 at 3:59AM EST until November 23 at 5:00AM EST by NWS Key West FL",
+    "description": "* WHAT...Minor saltwater flooding.\n\n* WHERE...All of the Florida Keys.\n\n* WHEN...Through late tonight.\n\n* IMPACTS...Minor saltwater flooding of low elevation streets and\nlots is likely. Some storm drains will overflow, and some\nseawalls and docks will be overtopped. Boaters can expect less\nclearance under fixed bridges. Motorists should remember that\npersistent puddles around the times of high tide are almost\ncertain to contain a mix of saltwater.",
+    "instruction": "Do not drive through flooded roadways.",
+    "response": "Monitor"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.01f02ddfee21f289f049a583aa1488fcc787aa42.001.1",
+    "areaDesc": "Montgomery; Colorado; Austin; Waller; Inland Harris; Chambers; Wharton; Fort Bend; Inland Jackson; Inland Matagorda; Inland Brazoria; Inland Galveston; Southern Liberty; Coastal Harris; Coastal Jackson; Coastal Matagorda; Coastal Brazoria; Coastal Galveston; Brazoria Islands; Galveston Island; Bolivar Peninsula",
+    "sent": "2026-11-22T02:58:00-06:00",
+    "expires": "2026-11-22T09:00:00-06:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Dense Fog Advisory",
+    "senderName": "NWS Houston/Galveston TX",
+    "headline": "Dense Fog Advisory issued November 22 at 2:58AM CST until November 22 at 9:00AM CST by NWS Houston/Galveston TX",
+    "description": "* WHAT...Visibility one quarter mile or less in dense fog.\n\n* WHERE...Portions of south central and southeast Texas.\n\n* WHEN...Until 9 AM CST this morning.\n\n* IMPACTS...Low visibility could make driving conditions hazardous.\n\n* ADDITIONAL DETAILS...Areas of fog will reduce visibility to below\none quarter mile at times within the advisory area.",
+    "instruction": "If driving, slow down, use your headlights, and leave plenty of\ndistance ahead of you.",
+    "response": "Execute"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0-KEEPALIVE-26939",
+    "areaDesc": "Montgomery",
+    "sent": "2026-11-22T08:54:55+00:00",
+    "expires": "2026-11-22T09:04:55+00:00",
+    "status": "Test",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Unknown",
+    "certainty": "Unknown",
+    "urgency": "Unknown",
+    "event": "Test Message",
+    "senderName": "NWS",
+    "headline": null,
+    "description": "Monitoring message only. Please disregard.",
+    "instruction": "Monitoring message only. Please disregard.",
+    "response": "None"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.d981141a82a1ef00585c2488ead0127fd925b17d.001.2",
+    "areaDesc": "Coastal waters from Cape Shoalwater WA to Cape Falcon OR out 10 nm; Coastal waters from Cape Falcon to Cape Foulweather OR out 10 nm; Coastal waters from Cape Foulweather to Florence OR out 10 nm",
+    "sent": "2026-11-22T00:46:00-08:00",
+    "expires": "2026-11-22T17:00:00-08:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Possible",
+    "urgency": "Future",
+    "event": "Gale Watch",
+    "senderName": "NWS Portland OR",
+    "headline": "Gale Watch issued November 22 at 12:46AM PST until November 24 at 4:00PM PST by NWS Portland OR",
+    "description": "* WHAT...For the Small Craft Advisory, seas 9 to 14 ft at 14\nseconds and south winds 15 to 25 kt with gusts up to 30 kt. For\nthe Gale Watch, seas 13 to 18 ft at 15 seconds and southeast\nwinds 20 to 30 kt with gusts up to 40 kt possible.\n\n* WHERE...Inner Coastal Waters from Cape Shoalwater to Florence\nout 10 NM.\n\n* WHEN...Small Craft Advisory, until 4 AM PST Monday. Gale\nWatch, from late tonight through Tuesday afternoon.\n\n* IMPACTS...Strong winds can cause hazardous seas which could\ncapsize or damage vessels and reduce visibility.",
+    "instruction": "A Gale Watch is issued when the risk of gale force winds of 34 to\n47 knots has significantly increased, but the specific timing\nand/or location is still uncertain. It is intended to provide\nadditional lead time for mariners who may wish to consider\naltering their plans.",
+    "response": "Prepare"
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.d981141a82a1ef00585c2488ead0127fd925b17d.001.1",
+    "areaDesc": "Coastal waters from Cape Shoalwater WA to Cape Falcon OR out 10 nm; Coastal waters from Cape Falcon to Cape Foulweather OR out 10 nm; Coastal waters from Cape Foulweather to Florence OR out 10 nm",
+    "sent": "2026-11-22T00:46:00-08:00",
+    "expires": "2026-11-22T17:00:00-08:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Small Craft Advisory",
+    "senderName": "NWS Portland OR",
+    "headline": "Small Craft Advisory issued November 22 at 12:46AM PST until November 23 at 4:00AM PST by NWS Portland OR",
+    "description": "* WHAT...For the Small Craft Advisory, seas 9 to 14 ft at 14\nseconds and south winds 15 to 25 kt with gusts up to 30 kt. For\nthe Gale Watch, seas 13 to 18 ft at 15 seconds and southeast\nwinds 20 to 30 kt with gusts up to 40 kt possible.\n\n* WHERE...Inner Coastal Waters from Cape Shoalwater to Florence\nout 10 NM.\n\n* WHEN...Small Craft Advisory, until 4 AM PST Monday. Gale\nWatch, from late tonight through Tuesday afternoon.\n\n* IMPACTS...Strong winds can cause hazardous seas which could\ncapsize or damage vessels and reduce visibility.",
+    "instruction": "A Gale Watch is issued when the risk of gale force winds of 34 to\n47 knots has significantly increased, but the specific timing\nand/or location is still uncertain. It is intended to provide\nadditional lead time for mariners who may wish to consider\naltering their plans.",
+    "response": "Avoid"
+   }
+  }
+ ]
+}
